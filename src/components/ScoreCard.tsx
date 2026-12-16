@@ -1,10 +1,14 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { ScanResult, LetterGrade } from '@/lib/types/scan';
 import { FileText, RotateCcw, ShieldCheck, AlertOctagon, Wrench, CheckCircle2 } from 'lucide-react';
 import SpotlightCard from './SpotlightCard';
+
+gsap.registerPlugin(useGSAP);
 
 interface ScoreCardProps {
   result: ScanResult;
@@ -59,6 +63,8 @@ function getGradeStyles(grade: LetterGrade) {
 }
 
 export default function ScoreCard({ result, onReset, onViewReport, isReportView }: ScoreCardProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const scoreRef = useRef<HTMLSpanElement>(null);
   const gradeStyle = getGradeStyles(result.grade);
   const urgentCount = result.severityCounts.critical + result.severityCounts.high;
   const hardeningCount = result.severityCounts.medium + result.severityCounts.low;
@@ -69,16 +75,51 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
   const clampedScore = Math.max(0, Math.min(100, result.overallScore));
   const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
+  useGSAP(
+    () => {
+      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
+
+      tl.from('.gsap-bento', {
+        y: 16,
+        opacity: 0,
+        duration: 0.45,
+        stagger: 0.08,
+        clearProps: 'transform,opacity',
+      }).from(
+        '.gsap-metric',
+        {
+          y: 10,
+          opacity: 0,
+          duration: 0.35,
+          stagger: 0.06,
+          clearProps: 'transform,opacity',
+        },
+        '-=0.25'
+      );
+
+      const counter = { val: 0 };
+      gsap.to(counter, {
+        val: result.overallScore,
+        duration: 0.9,
+        ease: 'power3.out',
+        onUpdate: () => {
+          if (scoreRef.current) {
+            scoreRef.current.textContent = `${Math.round(counter.val)}/100`;
+          }
+        },
+      });
+    },
+    { scope: containerRef, dependencies: [result.scanId, result.overallScore] }
+  );
+
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 16 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+    <div
+      ref={containerRef}
       className="w-full max-w-6xl mx-auto mb-8 print:hidden"
     >
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         {/* Left Bento Card: Score Ring + Target Identity */}
-        <SpotlightCard className="lg:col-span-7 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col sm:flex-row items-center sm:items-stretch gap-6">
+        <SpotlightCard className="gsap-bento lg:col-span-7 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col sm:flex-row items-center sm:items-stretch gap-6">
           {/* Circular Score Ring */}
           <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
             <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100">
@@ -108,8 +149,8 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
               <span className={`text-3xl font-black font-mono leading-none ${gradeStyle.text}`}>
                 {result.grade}
               </span>
-              <span className="text-[10px] font-mono text-neutral-400 mt-1">
-                {result.overallScore}/100
+              <span ref={scoreRef} className="text-[10px] font-mono text-neutral-400 mt-1">
+                0/100
               </span>
             </div>
           </div>
@@ -148,9 +189,9 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
         </SpotlightCard>
 
         {/* Right Bento Card: Priority Breakdown + Actions */}
-        <SpotlightCard className="lg:col-span-5 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col justify-between gap-5">
+        <SpotlightCard className="gsap-bento lg:col-span-5 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col justify-between gap-5">
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+            <div className="gsap-metric rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between text-red-400">
                 <AlertOctagon className="h-3.5 w-3.5" />
                 <span className="text-lg font-bold font-mono">{urgentCount}</span>
@@ -160,7 +201,7 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
               </span>
             </div>
 
-            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+            <div className="gsap-metric rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between text-amber-400">
                 <Wrench className="h-3.5 w-3.5" />
                 <span className="text-lg font-bold font-mono">{hardeningCount}</span>
@@ -170,7 +211,7 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
               </span>
             </div>
 
-            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+            <div className="gsap-metric rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 <span className="text-lg font-bold font-mono">{safeCount}</span>
@@ -210,6 +251,6 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
           </div>
         </SpotlightCard>
       </div>
-    </motion.div>
+    </div>
   );
 }

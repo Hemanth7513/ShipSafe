@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { motion } from 'framer-motion';
+import React, { useState, useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import { ScanResult, Finding } from '@/lib/types/scan';
 import { generateMarkdownReport } from '@/lib/scanner/scoring/engine';
 import {
@@ -39,7 +40,7 @@ function UrgentRecommendationCard({
   const hasSteps = Boolean(guidance && guidance !== finding.remediationSummary);
 
   return (
-    <div className="rounded-2xl border border-white/10 border-l-2 border-l-red-500 bg-[#0B0D11]/90 p-5 sm:p-6 space-y-4 print:border-neutral-300 print:border-l-red-600 print:bg-white print:text-black print:break-inside-avoid">
+    <div className="gsap-report-card rounded-2xl border border-white/10 border-l-2 border-l-red-500 bg-[#0B0D11]/90 p-5 sm:p-6 space-y-4 print:border-neutral-300 print:border-l-red-600 print:bg-white print:text-black print:break-inside-avoid">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center space-x-2.5">
           <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-red-500/10 text-red-400 border border-red-500/30 print:bg-red-50 print:text-red-700 print:border-red-300">
@@ -131,7 +132,7 @@ function HardeningBentoCard({
   const hasSteps = Boolean(guidance && guidance !== finding.remediationSummary);
 
   return (
-    <div className="rounded-2xl border border-white/10 border-l-2 border-l-amber-400/80 bg-[#0B0D11]/90 p-4 sm:p-5 flex flex-col justify-between gap-3.5 print:border-neutral-300 print:border-l-amber-600 print:bg-white print:text-black print:break-inside-avoid">
+    <div className="gsap-report-card rounded-2xl border border-white/10 border-l-2 border-l-amber-400/80 bg-[#0B0D11]/90 p-4 sm:p-5 flex flex-col justify-between gap-3.5 print:border-neutral-300 print:border-l-amber-600 print:bg-white print:text-black print:break-inside-avoid">
       <div className="space-y-2.5">
         <div className="flex items-start justify-between gap-2">
           <div className="space-y-1">
@@ -182,7 +183,10 @@ function HardeningBentoCard({
   );
 }
 
+gsap.registerPlugin(useGSAP);
+
 export default function RecommendationsReport({ result }: RecommendationsReportProps) {
+  const reportRef = useRef<HTMLDivElement>(null);
   const urgentFindings = result.findings.filter(
     (f) => f.severity === 'critical' || f.severity === 'high'
   );
@@ -193,6 +197,20 @@ export default function RecommendationsReport({ result }: RecommendationsReportP
 
   const actionableCount = urgentFindings.length + hardeningFindings.length;
   const formattedDate = new Date(result.scannedAt).toLocaleString();
+
+  useGSAP(
+    () => {
+      gsap.from('.gsap-report-card', {
+        y: 14,
+        opacity: 0,
+        duration: 0.4,
+        stagger: 0.05,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: reportRef, dependencies: [result.scanId] }
+  );
 
   const handleDownloadMarkdown = () => {
     const md = generateMarkdownReport(result);
@@ -213,14 +231,12 @@ export default function RecommendationsReport({ result }: RecommendationsReportP
   };
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 10 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25 }}
+    <div
+      ref={reportRef}
       className="space-y-8 print:space-y-6"
     >
       {/* Executive Report Header + Export Bar */}
-      <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 print:border-neutral-300 print:bg-white print:text-black">
+      <div className="gsap-report-card rounded-3xl border border-white/10 bg-[#0B0D11]/90 p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-4 print:border-neutral-300 print:bg-white print:text-black">
         <div className="space-y-1.5">
           <div className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 print:text-neutral-600">
             Client Recommendations Report
@@ -255,7 +271,7 @@ export default function RecommendationsReport({ result }: RecommendationsReportP
       </div>
 
       {/* Executive Summary */}
-      <div className="rounded-2xl border border-white/[0.08] bg-[#050608]/80 p-5 space-y-1.5 print:border-neutral-300 print:bg-neutral-50 print:text-black">
+      <div className="gsap-report-card rounded-2xl border border-white/[0.08] bg-[#050608]/80 p-5 space-y-1.5 print:border-neutral-300 print:bg-neutral-50 print:text-black">
         <h4 className="text-[11px] font-mono uppercase tracking-wider text-neutral-400 print:text-neutral-600">
           Executive Summary
         </h4>
@@ -345,6 +361,6 @@ export default function RecommendationsReport({ result }: RecommendationsReportP
           </div>
         </section>
       )}
-    </motion.div>
+    </div>
   );
 }

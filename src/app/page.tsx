@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import Header from '@/components/Header';
 import TerminalStepper from '@/components/TerminalStepper';
 import ScoreCard from '@/components/ScoreCard';
@@ -43,6 +45,23 @@ export default function Home() {
   const [recentScans, setRecentScans] = useState<RecentScan[]>([]);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const heroRef = useRef<HTMLDivElement>(null);
+
+  useGSAP(
+    () => {
+      if (!result && !loading) {
+        gsap.from('.gsap-hero-item', {
+          y: 14,
+          opacity: 0,
+          duration: 0.45,
+          stagger: 0.07,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+        });
+      }
+    },
+    { scope: heroRef, dependencies: [result, loading] }
+  );
 
   useEffect(() => {
     try {
@@ -306,14 +325,12 @@ export default function Home() {
           </div>
         ) : (
           /* State 3: Clean Black Monolith Hero (Compact & Uncluttered) */
-          <motion.div
-            initial={false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.45 }}
+          <div
+            ref={heroRef}
             className="space-y-8 md:space-y-10"
           >
             {/* Header Badge & Title */}
-            <div className="text-center space-y-2.5 max-w-2xl mx-auto pt-2">
+            <div className="gsap-hero-item text-center space-y-2.5 max-w-2xl mx-auto pt-2">
               <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-neutral-300">
                 <SearchCode className="h-3.5 w-3.5 text-white" />
                 <DecryptedText text="Zero-Exploit Passive Security Hygiene Assessment" speedMs={22} />
@@ -329,7 +346,7 @@ export default function Home() {
             </div>
 
             {/* Black Monolith Obsidian Input Card */}
-            <div className="max-w-2xl mx-auto">
+            <div className="gsap-hero-item max-w-2xl mx-auto">
               <SpotlightCard className="rounded-2xl border border-white/15 hover:border-white/25 bg-[#0A0C10] p-5 sm:p-6 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9),inset_0_1px_0_0_rgba(255,255,255,0.12)] backdrop-blur-2xl transition-colors">
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   <div className="space-y-1.5">
@@ -444,7 +461,7 @@ export default function Home() {
               </SpotlightCard>
 
               {/* Capability Metrics Badges (Monochrome & Polished) */}
-              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
+              <div className="gsap-hero-item flex flex-wrap items-center justify-center gap-2.5 pt-3">
                 <span className="inline-flex items-center space-x-1.5 text-[11px] font-mono text-neutral-300 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 shadow-sm">
                   <span className="h-1.5 w-1.5 rounded-full bg-white"></span>
                   <span>98 Automated Defensive Heuristics</span>
@@ -459,7 +476,7 @@ export default function Home() {
                 </span>
               </div>
             </div>
-          </motion.div>
+          </div>
         )}
       </main>
 
