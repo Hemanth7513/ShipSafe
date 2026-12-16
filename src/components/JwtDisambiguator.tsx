@@ -99,7 +99,7 @@ export default function JwtDisambiguator() {
       {/* Raw Token Input */}
       <div className="space-y-2">
         <div className="flex items-center justify-between text-xs font-mono text-neutral-400">
-          <span>Target BaaS Client Token (Base64 JWT):</span>
+          <label htmlFor="jwt-token-input">Target BaaS Client Token (Base64 JWT):</label>
           <button
             type="button"
             onClick={handleCopy}
@@ -110,11 +110,13 @@ export default function JwtDisambiguator() {
           </button>
         </div>
         <textarea
+          id="jwt-token-input"
           rows={2}
           value={tokenInput}
           onChange={(e) => setTokenInput(e.target.value)}
+          aria-label="Target BaaS Client Token"
           placeholder="Paste any standard JWT token (e.g. eyJhbGci...)"
-          className="w-full px-4 py-3 rounded-xl bg-[#050608] border border-white/10 focus:border-white focus:ring-1 focus:ring-white/20 text-xs text-neutral-300 font-mono transition-all outline-none resize-none"
+          className="w-full px-4 py-3 rounded-xl bg-[#050608] border border-white/10 focus:border-white focus:ring-1 focus:ring-white/20 text-xs text-neutral-300 font-mono transition-colors outline-none resize-none"
         />
       </div>
 

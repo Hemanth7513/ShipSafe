@@ -202,10 +202,11 @@ export default function ScoringSimulator() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
           {items.map((item) => (
-            <div
+            <button
+              type="button"
               key={item.id}
               onClick={() => toggleItem(item.id)}
-              className={`cursor-pointer rounded-xl border p-3 transition-all flex items-center justify-between select-none ${
+              className={`w-full text-left cursor-pointer rounded-xl border p-3 transition-colors flex items-center justify-between select-none ${
                 item.selected
                   ? 'bg-white/[0.04] border-white/20 text-white'
                   : 'bg-[#050608]/60 border-white/[0.05] text-neutral-400 hover:border-white/10 hover:text-neutral-300'
@@ -239,7 +240,7 @@ export default function ScoringSimulator() {
               }`}>
                 -{item.deduction}
               </span>
-            </div>
+            </button>
           ))}
         </div>
       </div>

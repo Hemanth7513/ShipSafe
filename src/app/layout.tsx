@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import MotionProvider from "@/components/MotionProvider";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,7 +33,7 @@ export default function RootLayout({
       >
         {/* Global Cinema-Grade Film Grain Texture Overlay */}
         <div className="grain-overlay" aria-hidden="true" />
-        {children}
+        <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
   );

@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle, Shield, Lock, Zap, FileCode } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
 
 interface FaqItem {
   question: string;
@@ -89,21 +88,17 @@ export default function FaqSection() {
                 </div>
               </button>
 
-              <AnimatePresence initial={false}>
-                {isOpen && (
-                  <motion.div
-                    initial={{ height: 0, opacity: 0 }}
-                    animate={{ height: 'auto', opacity: 1 }}
-                    exit={{ height: 0, opacity: 0 }}
-                    transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
-                    className="overflow-hidden"
-                  >
-                    <div className="px-5 pb-5 pt-1 text-xs md:text-sm text-neutral-400 leading-relaxed border-t border-white/[0.04]">
-                      {faq.answer}
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              <div
+                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+                  isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                }`}
+              >
+                <div className="overflow-hidden">
+                  <div className="px-5 pb-5 pt-1 text-xs md:text-sm text-neutral-400 leading-relaxed border-t border-white/[0.04]">
+                    {faq.answer}
+                  </div>
+                </div>
+              </div>
             </div>
           );
         })}

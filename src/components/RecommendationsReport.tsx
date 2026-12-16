@@ -196,7 +196,7 @@ export default function RecommendationsReport({ result }: RecommendationsReportP
   const safeFindings = result.findings.filter((f) => f.severity === 'info');
 
   const actionableCount = urgentFindings.length + hardeningFindings.length;
-  const formattedDate = new Date(result.scannedAt).toLocaleString();
+  const formattedDate = new Date(result.scannedAt).toUTCString();
 
   useGSAP(
     () => {

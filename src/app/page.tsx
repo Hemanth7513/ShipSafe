@@ -351,17 +351,19 @@ export default function Home() {
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-mono text-neutral-300">
-                      <span>Target Web Application URL:</span>
+                      <label htmlFor="target-url-input">Target Web Application URL:</label>
                       <span className="text-[11px] text-neutral-500 hidden sm:inline">Public HTTPS or dev entrypoint</span>
                     </div>
 
-                    <div className="relative flex items-center h-13 w-full rounded-xl bg-[#030406] border border-white/20 p-1.5 pl-3.5 focus-within:border-white/50 focus-within:ring-1 focus-within:ring-white/20 transition-all shadow-inner">
+                    <div className="relative flex items-center h-13 w-full rounded-xl bg-[#030406] border border-white/20 p-1.5 pl-3.5 focus-within:border-white/50 focus-within:ring-1 focus-within:ring-white/20 transition-colors shadow-inner">
                       <Globe className="h-4 w-4 text-neutral-400 shrink-0 mr-2.5" />
                       <input
+                        id="target-url-input"
                         ref={inputRef}
                         type="text"
                         value={url}
                         onChange={(e) => setUrl(e.target.value)}
+                        aria-label="Target Web Application URL"
                         placeholder="https://your-app.com or localhost:3000"
                         className="flex-1 h-full bg-transparent text-xs sm:text-sm text-white placeholder-neutral-500 font-mono outline-none border-none pr-2"
                       />

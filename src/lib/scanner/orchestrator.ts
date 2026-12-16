@@ -102,6 +102,7 @@ export async function runPassiveAudit(
   const $ = cheerio.load(rootFetch.body);
   const targetParsedUrl = new URL(rootFetch.finalUrl);
   const discoveredScriptUrls: string[] = [];
+  const seenScriptUrls = new Set<string>();
 
   $('script[src]').each((_, el) => {
     const src = $(el).attr('src');
@@ -112,7 +113,8 @@ export async function runPassiveAudit(
       const parsedFull = new URL(fullUrl);
 
       if (parsedFull.origin === targetParsedUrl.origin) {
-        if (!discoveredScriptUrls.includes(fullUrl)) {
+        if (!seenScriptUrls.has(fullUrl)) {
+          seenScriptUrls.add(fullUrl);
           discoveredScriptUrls.push(fullUrl);
         }
       }

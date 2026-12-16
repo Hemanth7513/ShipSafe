@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import Header from '@/components/Header';
@@ -94,6 +94,7 @@ gsap.registerPlugin(useGSAP);
 export default function ProtocolPage() {
   const mainRef = useRef<HTMLElement>(null);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const checkedSet = useMemo(() => new Set(checkedIds), [checkedIds]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -308,12 +309,13 @@ export default function ProtocolPage() {
         {/* Interactive Checklist Bento Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredItems.map((item) => {
-            const isChecked = mounted && checkedIds.includes(item.id);
+            const isChecked = mounted && checkedSet.has(item.id);
             return (
-              <div
+              <button
+                type="button"
                 key={item.id}
                 onClick={() => toggleItem(item.id)}
-                className={`gsap-protocol-item cursor-pointer group rounded-2xl border p-5 transition-all select-none flex flex-col justify-between gap-4 ${
+                className={`w-full text-left gsap-protocol-item cursor-pointer group rounded-2xl border p-5 transition-colors select-none flex flex-col justify-between gap-4 ${
                   isChecked
                     ? 'bg-[#0B0D11]/90 border-emerald-500/30 shadow-lg'
                     : 'bg-[#0B0D11]/60 border-white/[0.08] hover:border-white/20'
@@ -358,11 +360,11 @@ export default function ProtocolPage() {
                   </div>
                 </div>
 
-                <div className="text-[11px] font-mono text-neutral-300 bg-[#050608] p-3 rounded-xl border border-white/[0.06]">
+                <div className="w-full text-[11px] font-mono text-neutral-300 bg-[#050608] p-3 rounded-xl border border-white/[0.06]">
                   <span className="text-neutral-400 font-semibold">Fix: </span>
                   {item.recommendation}
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

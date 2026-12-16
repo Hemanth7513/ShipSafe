@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Finding, FindingSeverity } from '@/lib/types/scan';
 import {
   resolveDetectedFramework,
@@ -195,21 +195,19 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
           {finding.remediationSummary}
         </p>
 
-        <AnimatePresence>
-          {showSteps && tailoredGuidance && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2 }}
-              className="overflow-hidden"
-            >
+        <div
+          className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
+            showSteps && tailoredGuidance ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+          }`}
+        >
+          <div className="overflow-hidden">
+            {tailoredGuidance && (
               <div className="mt-1 p-3.5 bg-[#050608] rounded-xl border border-white/[0.08] font-mono text-xs text-neutral-300 whitespace-pre-wrap leading-relaxed">
                 {tailoredGuidance}
               </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
+            )}
+          </div>
+        </div>
       </div>
     </motion.div>
   );

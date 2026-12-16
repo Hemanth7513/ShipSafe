@@ -236,17 +236,19 @@ export default function SsrfPlayground() {
 
       {/* Target Input */}
       <div className="space-y-2">
-        <label className="text-xs font-mono text-neutral-300 font-medium flex items-center justify-between">
+        <label htmlFor="ssrf-target-input" className="text-xs font-mono text-neutral-300 font-medium flex items-center justify-between">
           <span>Target IP or Hostname to Evaluate:</span>
           <span className="text-[11px] text-neutral-500 font-mono">IPv4 / IPv6 / FQDN</span>
         </label>
         <div className="relative">
           <input
+            id="ssrf-target-input"
             type="text"
             value={targetInput}
             onChange={(e) => setTargetInput(e.target.value)}
+            aria-label="Target IP or Hostname to Evaluate"
             placeholder="e.g. 127.0.0.1 or 169.254.169.254 or 8.8.8.8"
-            className="w-full h-12 px-4 rounded-xl bg-[#050608] border border-white/10 focus:border-white focus:ring-1 focus:ring-white/20 text-sm text-white font-mono placeholder-neutral-600 transition-all outline-none"
+            className="w-full h-12 px-4 rounded-xl bg-[#050608] border border-white/10 focus:border-white focus:ring-1 focus:ring-white/20 text-sm text-white font-mono placeholder-neutral-600 transition-colors outline-none"
           />
           <button
             type="button"
