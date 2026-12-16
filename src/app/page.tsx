@@ -5,6 +5,9 @@ import Header from '@/components/Header';
 import TerminalStepper from '@/components/TerminalStepper';
 import ScoreCard from '@/components/ScoreCard';
 import FindingCard from '@/components/FindingCard';
+import RecommendationsReport from '@/components/RecommendationsReport';
+import SpotlightCard from '@/components/SpotlightCard';
+import DecryptedText from '@/components/DecryptedText';
 import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ScanResult, FindingCategory } from '@/lib/types/scan';
@@ -36,7 +39,7 @@ export default function Home() {
   const [result, setResult] = useState<ScanResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [demoNotice, setDemoNotice] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'all' | FindingCategory>('all');
+  const [activeTab, setActiveTab] = useState<'report' | 'all' | FindingCategory>('report');
   const [recentScans, setRecentScans] = useState<RecentScan[]>([]);
 
   const inputRef = useRef<HTMLInputElement>(null);
@@ -186,6 +189,7 @@ export default function Home() {
     setUrl('');
     setError(null);
     setDemoNotice(null);
+    setActiveTab('report');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -198,9 +202,11 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-black text-neutral-100 flex flex-col selection:bg-white selection:text-black relative overflow-x-hidden">
       {/* Top Ambient White Spotlight */}
-      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-gradient-to-b from-white/[0.12] via-white/[0.03] to-transparent rounded-full blur-3xl z-0" />
+      <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[900px] h-[400px] bg-gradient-to-b from-white/[0.12] via-white/[0.03] to-transparent rounded-full blur-3xl z-0 print:hidden" />
 
-      <Header />
+      <div className="print:hidden">
+        <Header />
+      </div>
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 md:py-10 z-10">
         {/* State 1: Scan Results Available */}
@@ -210,11 +216,17 @@ export default function Home() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}
           >
-            <ScoreCard result={result} onReset={handleReset} />
+            <ScoreCard
+              result={result}
+              onReset={handleReset}
+              onViewReport={() => setActiveTab('report')}
+              isReportView={activeTab === 'report'}
+            />
 
             {/* Filter Tabs with Framer Spring Pill */}
-            <div className="flex items-center space-x-1.5 border-b border-white/[0.08] pb-4 mb-6 overflow-x-auto relative">
+            <div className="flex items-center space-x-1.5 border-b border-white/[0.08] pb-4 mb-6 overflow-x-auto relative print:hidden">
               {[
+                { id: 'report', label: 'Recommendations Report' },
                 { id: 'all', label: `All Findings (${result.findings.length})` },
                 { id: 'secrets', label: `Secrets & BaaS (${result.findings.filter(f => f.category === 'secrets' || f.category === 'baas').length})` },
                 { id: 'headers', label: `Headers & Cookies (${result.findings.filter(f => f.category === 'headers' || f.category === 'cookies').length})` },
@@ -224,7 +236,7 @@ export default function Home() {
                 return (
                   <button
                     key={tab.id}
-                    onClick={() => setActiveTab(tab.id as 'all' | FindingCategory)}
+                    onClick={() => setActiveTab(tab.id as 'report' | 'all' | FindingCategory)}
                     className={`relative px-4 py-2 rounded-xl text-xs font-mono transition-colors shrink-0 cursor-pointer ${
                       isActive ? 'text-black font-bold' : 'text-neutral-400 hover:text-white'
                     }`}
@@ -242,37 +254,41 @@ export default function Home() {
               })}
             </div>
 
-            {/* Findings List with Smooth Transitions */}
-            <AnimatePresence mode="popLayout">
-              {filteredFindings.length > 0 ? (
-                <motion.div 
-                  layout
-                  className="space-y-4"
-                >
-                  {filteredFindings.map((finding, idx) => (
-                    <motion.div
-                      key={finding.id + idx}
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, scale: 0.98 }}
-                      transition={{ duration: 0.25, delay: idx * 0.04 }}
-                    >
-                      <FindingCard finding={finding} />
-                    </motion.div>
-                  ))}
-                </motion.div>
-              ) : (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.98 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className="text-center py-16 bg-[#0B0D11]/60 rounded-3xl border border-white/[0.06]"
-                >
-                  <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto mb-3" />
-                  <h3 className="text-base font-semibold text-white">Zero Hygiene Gaps Identified</h3>
-                  <p className="text-xs text-neutral-400 mt-1">This inspection category satisfied all defensive verification rules.</p>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {/* Report View vs Findings List */}
+            {activeTab === 'report' ? (
+              <RecommendationsReport result={result} />
+            ) : (
+              <AnimatePresence mode="popLayout">
+                {filteredFindings.length > 0 ? (
+                  <motion.div 
+                    layout
+                    className="space-y-4"
+                  >
+                    {filteredFindings.map((finding, idx) => (
+                      <motion.div
+                        key={finding.id + idx}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, scale: 0.98 }}
+                        transition={{ duration: 0.25, delay: idx * 0.04 }}
+                      >
+                        <FindingCard finding={finding} frameworkDetected={result.frameworkDetected} />
+                      </motion.div>
+                    ))}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.98 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    className="text-center py-16 bg-[#0B0D11]/60 rounded-3xl border border-white/[0.06]"
+                  >
+                    <CheckCircle2 className="h-10 w-10 text-emerald-400 mx-auto mb-3" />
+                    <h3 className="text-base font-semibold text-white">Zero Hygiene Gaps Identified</h3>
+                    <p className="text-xs text-neutral-400 mt-1">This inspection category satisfied all defensive verification rules.</p>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            )}
           </motion.div>
         ) : loading ? (
           /* State 2: Active Scanning with Terminal Logs */
@@ -300,7 +316,7 @@ export default function Home() {
             <div className="text-center space-y-2.5 max-w-2xl mx-auto pt-2">
               <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-neutral-300">
                 <SearchCode className="h-3.5 w-3.5 text-white" />
-                <span>Zero-Exploit Passive Security Hygiene Assessment</span>
+                <DecryptedText text="Zero-Exploit Passive Security Hygiene Assessment" speedMs={22} />
               </div>
 
               <h1 className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight bg-gradient-to-b from-white via-neutral-100 to-neutral-400 bg-clip-text text-transparent leading-tight">
@@ -314,7 +330,7 @@ export default function Home() {
 
             {/* Black Monolith Obsidian Input Card */}
             <div className="max-w-2xl mx-auto">
-              <div className="rounded-2xl border border-white/15 bg-[#0A0C10] p-5 sm:p-6 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9),inset_0_1px_0_0_rgba(255,255,255,0.12)] relative overflow-hidden backdrop-blur-2xl">
+              <SpotlightCard className="rounded-2xl border border-white/15 hover:border-white/25 bg-[#0A0C10] p-5 sm:p-6 shadow-[0_20px_50px_-15px_rgba(0,0,0,0.9),inset_0_1px_0_0_rgba(255,255,255,0.12)] backdrop-blur-2xl transition-colors">
                 <form onSubmit={handleSubmit} className="space-y-3.5">
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs font-mono text-neutral-300">
@@ -338,7 +354,7 @@ export default function Home() {
                       <button
                         type="submit"
                         disabled={loading}
-                        className="h-full px-4 sm:px-5 rounded-lg bg-white hover:bg-neutral-200 text-black font-semibold text-xs sm:text-sm flex items-center space-x-1.5 transition-all shadow-md active:scale-[0.98] shrink-0 cursor-pointer"
+                        className="btn-sheen h-full px-4 sm:px-5 rounded-lg bg-white hover:bg-neutral-200 text-black font-semibold text-xs sm:text-sm flex items-center space-x-1.5 transition-all shadow-md active:scale-[0.98] shrink-0 cursor-pointer"
                       >
                         <Shield className="h-3.5 w-3.5" />
                         <span>Audit Target</span>
@@ -425,7 +441,7 @@ export default function Home() {
                     </div>
                   )}
                 </form>
-              </div>
+              </SpotlightCard>
 
               {/* Capability Metrics Badges (Monochrome & Polished) */}
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-3">
@@ -448,7 +464,7 @@ export default function Home() {
       </main>
 
       {/* Footer */}
-      <footer className="w-full border-t border-white/[0.08] bg-black py-6 mt-12 text-center text-xs text-neutral-500 font-mono z-10">
+      <footer className="w-full border-t border-white/[0.08] bg-black py-6 mt-12 text-center text-xs text-neutral-500 font-mono z-10 print:hidden">
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center space-x-2">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>

@@ -10,6 +10,21 @@ export const FRAMEWORK_LABELS: Record<SupportedFramework, string> = {
 };
 
 /**
+ * Maps a detected framework string from the scanner to a supported remediation target.
+ * Returns null when the site uses an unrecognized/generic stack so we don't force
+ * irrelevant framework-specific advice.
+ */
+export function resolveDetectedFramework(frameworkDetected?: string): SupportedFramework | null {
+  if (!frameworkDetected) return null;
+  const normalized = frameworkDetected.toLowerCase();
+  if (normalized.includes('next')) return 'nextjs';
+  if (normalized.includes('vite')) return 'vite';
+  if (normalized.includes('remix')) return 'remix';
+  if (normalized.includes('express') || normalized.includes('node')) return 'express';
+  return null;
+}
+
+/**
  * Dynamically customizes remediation prompts based on the developer's selected stack.
  */
 export function getTailoredAiPrompt(finding: Finding, framework: SupportedFramework): string {
@@ -120,4 +135,16 @@ Ensure that app.use(express.static('...')) does not point to the project root co
 
   // Fallback to finding's default prompt
   return finding.fixPrompt;
+}
+
+/**
+ * Returns remediation guidance tailored to the scanned website's detected stack.
+ * Falls back to the finding's default remediation guidance when the stack is generic.
+ */
+export function getSiteSpecificGuidance(finding: Finding, frameworkDetected?: string): string {
+  const detected = resolveDetectedFramework(frameworkDetected);
+  if (!detected) {
+    return finding.fixPrompt || finding.remediationSummary;
+  }
+  return getTailoredAiPrompt(finding, detected);
 }

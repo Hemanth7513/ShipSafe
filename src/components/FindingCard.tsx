@@ -3,15 +3,16 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Finding, FindingSeverity } from '@/lib/types/scan';
-import { 
-  getTailoredAiPrompt, 
-  SupportedFramework, 
-  FRAMEWORK_LABELS 
+import {
+  resolveDetectedFramework,
+  getSiteSpecificGuidance,
+  FRAMEWORK_LABELS,
 } from '@/lib/scanner/remediation/framework-prompts';
-import { AlertCircle, AlertTriangle, Info, Check, Copy, ChevronDown, ChevronUp, Bot, Sparkles } from 'lucide-react';
+import { AlertCircle, AlertTriangle, Info, CheckCircle2, ChevronDown, ChevronUp, Wrench } from 'lucide-react';
 
 interface FindingCardProps {
   finding: Finding;
+  frameworkDetected?: string;
   index?: number;
 }
 
@@ -23,7 +24,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         bg: 'bg-red-500/[0.08]',
         border: 'border-red-500/30',
         label: 'CRITICAL',
-        icon: AlertCircle
+        icon: AlertCircle,
       };
     case 'high':
       return {
@@ -31,7 +32,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         bg: 'bg-orange-500/[0.08]',
         border: 'border-orange-500/30',
         label: 'HIGH',
-        icon: AlertTriangle
+        icon: AlertTriangle,
       };
     case 'medium':
       return {
@@ -39,7 +40,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         bg: 'bg-amber-500/[0.08]',
         border: 'border-amber-500/30',
         label: 'MEDIUM',
-        icon: AlertTriangle
+        icon: AlertTriangle,
       };
     case 'low':
       return {
@@ -47,34 +48,54 @@ function getSeverityBadge(severity: FindingSeverity) {
         bg: 'bg-white/[0.05]',
         border: 'border-white/15',
         label: 'LOW',
-        icon: Info
+        icon: Info,
       };
     case 'info':
       return {
-        text: 'text-neutral-400',
-        bg: 'bg-white/[0.03]',
-        border: 'border-white/10',
-        label: 'INFO',
-        icon: Info
+        text: 'text-emerald-400',
+        bg: 'bg-emerald-500/[0.06]',
+        border: 'border-emerald-500/20',
+        label: 'VERIFIED SAFE',
+        icon: CheckCircle2,
       };
   }
 }
 
-export default function FindingCard({ finding, index = 0 }: FindingCardProps) {
-  const [copiedPrompt, setCopiedPrompt] = useState(false);
-  const [expandedPrompt, setExpandedPrompt] = useState(false);
-  const [framework, setFramework] = useState<SupportedFramework>('nextjs');
+export default function FindingCard({ finding, frameworkDetected, index = 0 }: FindingCardProps) {
+  const [showSteps, setShowSteps] = useState(false);
 
   const badge = getSeverityBadge(finding.severity);
   const IconComponent = badge.icon;
+  const detectedKey = resolveDetectedFramework(frameworkDetected);
+  const tailoredGuidance = getSiteSpecificGuidance(finding, frameworkDetected);
 
-  const currentPrompt = getTailoredAiPrompt(finding, framework);
-
-  const handleCopyPrompt = () => {
-    navigator.clipboard.writeText(currentPrompt);
-    setCopiedPrompt(true);
-    setTimeout(() => setCopiedPrompt(false), 2500);
-  };
+  // Compact card for informational / verified-safe items so they don't overwhelm the client
+  if (finding.severity === 'info') {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.3) }}
+        className="w-full rounded-xl border border-white/[0.07] bg-[#0B0D11]/60 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+      >
+        <div className="space-y-1">
+          <div className="flex items-center space-x-2">
+            <span className={`inline-flex items-center space-x-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${badge.border} ${badge.bg} ${badge.text}`}>
+              <IconComponent className="h-3 w-3" />
+              <span>{badge.label}</span>
+            </span>
+            <span className="text-xs font-medium text-neutral-200">{finding.title}</span>
+          </div>
+          <p className="text-xs text-neutral-400 leading-relaxed">{finding.impact}</p>
+        </div>
+        {finding.assetUrl && (
+          <span className="text-[11px] font-mono text-neutral-500 truncate max-w-xs shrink-0">
+            {finding.assetUrl}
+          </span>
+        )}
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
@@ -136,90 +157,41 @@ export default function FindingCard({ finding, index = 0 }: FindingCardProps) {
 
       {/* Plain-English Impact */}
       <div className="bg-[#050608]/80 rounded-xl p-3.5 border border-white/[0.06] space-y-1">
-        <span className="text-xs font-semibold text-neutral-300 flex items-center space-x-1.5">
-          <span>Business & Security Impact:</span>
-        </span>
+        <span className="text-xs font-semibold text-neutral-300">Why It Matters</span>
         <p className="text-xs text-neutral-400 leading-relaxed">
           {finding.impact}
         </p>
       </div>
 
-      {/* AI Remediation Action Box with Framework Switcher */}
-      <div className="pt-2">
-        <div className="bg-white/[0.02] rounded-xl p-3.5 border border-white/[0.08] space-y-3">
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <div className="flex items-center space-x-2.5">
-              <div className="h-8 w-8 rounded-lg bg-white/[0.05] border border-white/10 flex items-center justify-center shrink-0">
-                <Bot className="h-4 w-4 text-white" />
-              </div>
-              <div>
-                <div className="text-xs font-semibold text-white flex items-center space-x-1.5">
-                  <span>AI Remediation Prompt</span>
-                  <Sparkles className="h-3 w-3 text-neutral-400" />
-                </div>
-                <div className="text-[11px] text-neutral-400">Select your stack to generate tailored prompt:</div>
-              </div>
-            </div>
-
-            {/* Framework Switcher Pills */}
-            <div className="flex items-center space-x-1 bg-[#050608] p-1 rounded-lg border border-white/[0.08] self-start sm:self-auto">
-              {(['nextjs', 'vite', 'express', 'remix'] as SupportedFramework[]).map((fw) => (
-                <button
-                  key={fw}
-                  type="button"
-                  onClick={() => setFramework(fw)}
-                  className={`px-2 py-1 rounded text-[11px] font-mono transition-all ${
-                    framework === fw
-                      ? 'bg-white text-black font-semibold shadow-sm'
-                      : 'text-neutral-400 hover:text-white'
-                  }`}
-                >
-                  {fw === 'nextjs' ? 'Next.js' : fw === 'vite' ? 'Vite' : fw === 'express' ? 'Express' : 'Remix'}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Action Row */}
-          <div className="flex items-center justify-between pt-1 border-t border-white/[0.04]">
-            <span className="text-[11px] font-mono text-neutral-500">
-              Targeted for: <span className="text-neutral-300 font-medium">{FRAMEWORK_LABELS[framework]}</span>
+      {/* Site-Specific Recommendation */}
+      <div className="bg-white/[0.02] rounded-xl p-3.5 border border-white/[0.08] space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2">
+            <Wrench className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
+            <span className="text-xs font-semibold text-white">
+              Recommended Fix
+              {detectedKey ? ` (${FRAMEWORK_LABELS[detectedKey]})` : ''}
             </span>
-
-            <div className="flex items-center space-x-2">
-              <button
-                type="button"
-                onClick={() => setExpandedPrompt(!expandedPrompt)}
-                className="text-xs text-neutral-400 hover:text-white px-2.5 py-1.5 rounded-lg hover:bg-white/[0.05] transition-all flex items-center space-x-1 font-medium"
-              >
-                <span>{expandedPrompt ? 'Hide' : 'Preview'}</span>
-                {expandedPrompt ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              </button>
-
-              <button
-                type="button"
-                onClick={handleCopyPrompt}
-                className="flex items-center justify-center space-x-1.5 px-3.5 py-1.5 rounded-lg bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-sm active:scale-[0.98]"
-              >
-                {copiedPrompt ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" />
-                    <span className="font-semibold text-emerald-700">Copied!</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3.5 w-3.5 text-black" />
-                    <span>Copy AI Prompt</span>
-                  </>
-                )}
-              </button>
-            </div>
           </div>
+
+          {tailoredGuidance && tailoredGuidance !== finding.remediationSummary && (
+            <button
+              type="button"
+              onClick={() => setShowSteps(!showSteps)}
+              className="text-[11px] text-neutral-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-all flex items-center space-x-1 font-medium cursor-pointer"
+            >
+              <span>{showSteps ? 'Hide Steps' : 'Implementation Steps'}</span>
+              {showSteps ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+            </button>
+          )}
         </div>
 
-        {/* Expanded Prompt Preview */}
+        <p className="text-xs text-neutral-300 leading-relaxed">
+          {finding.remediationSummary}
+        </p>
+
         <AnimatePresence>
-          {expandedPrompt && (
+          {showSteps && tailoredGuidance && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
@@ -227,8 +199,8 @@ export default function FindingCard({ finding, index = 0 }: FindingCardProps) {
               transition={{ duration: 0.2 }}
               className="overflow-hidden"
             >
-              <div className="mt-2.5 p-3.5 bg-[#050608] rounded-xl border border-white/[0.08] font-mono text-xs text-neutral-300 whitespace-pre-wrap leading-relaxed">
-                {currentPrompt}
+              <div className="mt-1 p-3.5 bg-[#050608] rounded-xl border border-white/[0.08] font-mono text-xs text-neutral-300 whitespace-pre-wrap leading-relaxed">
+                {tailoredGuidance}
               </div>
             </motion.div>
           )}

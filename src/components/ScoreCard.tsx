@@ -1,14 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { ScanResult, LetterGrade } from '@/lib/types/scan';
-import { generateMarkdownReport } from '@/lib/scanner/scoring/engine';
-import { Copy, Check, RotateCcw } from 'lucide-react';
+import { FileText, RotateCcw } from 'lucide-react';
+import SpotlightCard from './SpotlightCard';
 
 interface ScoreCardProps {
   result: ScanResult;
   onReset: () => void;
+  onViewReport?: () => void;
+  isReportView?: boolean;
 }
 
 function getGradeStyles(grade: LetterGrade) {
@@ -51,25 +53,17 @@ function getGradeStyles(grade: LetterGrade) {
   }
 }
 
-export default function ScoreCard({ result, onReset }: ScoreCardProps) {
-  const [copied, setCopied] = useState(false);
+export default function ScoreCard({ result, onReset, onViewReport, isReportView }: ScoreCardProps) {
   const gradeStyle = getGradeStyles(result.grade);
-
-  const handleCopyMarkdown = () => {
-    const md = generateMarkdownReport(result);
-    navigator.clipboard.writeText(md);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
-  };
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-5xl mx-auto mb-10"
+      className="w-full max-w-5xl mx-auto mb-10 print:hidden"
     >
-      <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 shadow-2xl relative overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+      <SpotlightCard className="rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors">
         <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
           {/* Left: Grade & Score */}
           <div className="flex items-center space-x-6">
@@ -111,28 +105,21 @@ export default function ScoreCard({ result, onReset }: ScoreCardProps) {
 
           {/* Right: Actions */}
           <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            <motion.button
-              whileTap={{ scale: 0.98 }}
-              onClick={handleCopyMarkdown}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-neutral-200 transition-all shadow-sm"
-            >
-              {copied ? (
-                <>
-                  <Check className="h-4 w-4 text-emerald-400" />
-                  <span className="text-emerald-400 font-semibold">Report Copied!</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-4 w-4 text-neutral-400" />
-                  <span>Export Markdown</span>
-                </>
-              )}
-            </motion.button>
+            {onViewReport && !isReportView && (
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                onClick={onViewReport}
+                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-neutral-200 transition-all shadow-sm cursor-pointer"
+              >
+                <FileText className="h-4 w-4 text-neutral-300" />
+                <span>Recommendations Report</span>
+              </motion.button>
+            )}
 
             <motion.button
               whileTap={{ scale: 0.98 }}
               onClick={onReset}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-md"
+              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-md cursor-pointer"
             >
               <RotateCcw className="h-4 w-4" />
               <span>New Audit</span>
@@ -177,7 +164,7 @@ export default function ScoreCard({ result, onReset }: ScoreCardProps) {
             <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-medium mt-0.5">Info / Safe</div>
           </div>
         </div>
-      </div>
+      </SpotlightCard>
     </motion.div>
   );
 }
