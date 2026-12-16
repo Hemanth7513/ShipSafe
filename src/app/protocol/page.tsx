@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import Header from '@/components/Header';
+import SpotlightCard from '@/components/SpotlightCard';
 import Link from 'next/link';
 import { 
   ArrowLeft, 
@@ -86,11 +89,28 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
 
 const STORAGE_KEY = 'shipsafe_launch_checklist';
 
+gsap.registerPlugin(useGSAP);
+
 export default function ProtocolPage() {
+  const mainRef = useRef<HTMLElement>(null);
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [copied, setCopied] = useState(false);
   const [mounted, setMounted] = useState(false);
+
+  useGSAP(
+    () => {
+      gsap.from('.gsap-protocol-item', {
+        y: 14,
+        opacity: 0,
+        duration: 0.4,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: mainRef }
+  );
 
   useEffect(() => {
     setMounted(true);
@@ -173,7 +193,7 @@ export default function ProtocolPage() {
 
       <Header />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-10">
+      <main ref={mainRef} className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-10">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
@@ -204,7 +224,7 @@ export default function ProtocolPage() {
         </div>
 
         {/* Progress Tracker Card */}
-        <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-5 shadow-xl">
+        <SpotlightCard className="gsap-protocol-item rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-5 shadow-xl transition-colors">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center space-x-3">
               <div className="h-10 w-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-white">
@@ -265,10 +285,10 @@ export default function ProtocolPage() {
               style={{ width: `${percentage}%` }}
             />
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Category Filter Pills */}
-        <div className="flex items-center space-x-1.5 overflow-x-auto pb-1">
+        <div className="gsap-protocol-item flex items-center space-x-1.5 overflow-x-auto pb-1">
           {categories.map((cat) => (
             <button
               key={cat}
@@ -285,26 +305,26 @@ export default function ProtocolPage() {
           ))}
         </div>
 
-        {/* Interactive Checklist Cards */}
-        <div className="space-y-3.5">
+        {/* Interactive Checklist Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {filteredItems.map((item) => {
             const isChecked = mounted && checkedIds.includes(item.id);
             return (
               <div
                 key={item.id}
                 onClick={() => toggleItem(item.id)}
-                className={`cursor-pointer group rounded-2xl border p-5 transition-all select-none ${
+                className={`gsap-protocol-item cursor-pointer group rounded-2xl border p-5 transition-all select-none flex flex-col justify-between gap-4 ${
                   isChecked
-                    ? 'bg-[#0B0D11]/90 border-white/20 shadow-lg'
-                    : 'bg-[#0B0D11]/60 border-white/[0.08] hover:border-white/15'
+                    ? 'bg-[#0B0D11]/90 border-emerald-500/30 shadow-lg'
+                    : 'bg-[#0B0D11]/60 border-white/[0.08] hover:border-white/20'
                 }`}
               >
-                <div className="flex items-start space-x-4">
+                <div className="flex items-start space-x-3.5">
                   <div className="pt-0.5 shrink-0">
                     <div
                       className={`h-5 w-5 rounded-md flex items-center justify-center border transition-all ${
                         isChecked
-                          ? 'bg-white border-white text-black'
+                          ? 'bg-emerald-400 border-emerald-400 text-black'
                           : 'border-white/30 group-hover:border-white/60 bg-transparent'
                       }`}
                     >
@@ -313,33 +333,34 @@ export default function ProtocolPage() {
                   </div>
 
                   <div className="flex-1 space-y-2">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                    <div className="flex items-start justify-between gap-2">
                       <span
-                        className={`text-sm font-semibold transition-colors ${
+                        className={`text-sm font-semibold leading-snug transition-colors ${
                           isChecked ? 'text-neutral-400 line-through' : 'text-white'
                         }`}
                       >
                         {item.title}
                       </span>
-                      <div className="flex items-center space-x-2">
-                        <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-neutral-400">
-                          {item.category}
-                        </span>
-                        <span className="text-[10px] font-mono text-neutral-400">
-                          {item.owasp}
-                        </span>
-                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-neutral-400">
+                        {item.category}
+                      </span>
+                      <span className="text-[10px] font-mono text-neutral-500">
+                        {item.owasp}
+                      </span>
                     </div>
 
                     <p className="text-xs text-neutral-400 leading-relaxed">
                       {item.description}
                     </p>
-
-                    <div className="text-[11px] font-mono text-neutral-300 bg-[#050608] p-3 rounded-xl border border-white/[0.06] mt-2">
-                      <span className="text-neutral-400 font-semibold">Remediation Directive: </span>
-                      {item.recommendation}
-                    </div>
                   </div>
+                </div>
+
+                <div className="text-[11px] font-mono text-neutral-300 bg-[#050608] p-3 rounded-xl border border-white/[0.06]">
+                  <span className="text-neutral-400 font-semibold">Fix: </span>
+                  {item.recommendation}
                 </div>
               </div>
             );

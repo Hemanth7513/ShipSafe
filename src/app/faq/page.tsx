@@ -1,12 +1,32 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import Header from '@/components/Header';
 import FaqSection from '@/components/FaqSection';
+import SpotlightCard from '@/components/SpotlightCard';
 import Link from 'next/link';
 import { ArrowLeft, Shield, ArrowRight } from 'lucide-react';
 
+gsap.registerPlugin(useGSAP);
+
 export default function FaqPage() {
+  const mainRef = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      gsap.from('.gsap-faq-item', {
+        y: 16,
+        opacity: 0,
+        duration: 0.45,
+        stagger: 0.08,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: mainRef }
+  );
   return (
     <div className="min-h-screen bg-black text-neutral-100 flex flex-col selection:bg-white selection:text-black relative overflow-x-hidden">
       {/* Top Ambient Spotlight Glow */}
@@ -14,7 +34,7 @@ export default function FaqPage() {
 
       <Header />
 
-      <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-12">
+      <main ref={mainRef} className="flex-1 max-w-4xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-12">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
@@ -31,10 +51,12 @@ export default function FaqPage() {
         </div>
 
         {/* FAQ Section */}
-        <FaqSection />
+        <div className="gsap-faq-item">
+          <FaqSection />
+        </div>
 
         {/* Safety Guarantees Callout */}
-        <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-8 space-y-4 shadow-xl">
+        <SpotlightCard className="gsap-faq-item rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-8 space-y-4 shadow-xl transition-colors">
           <div className="flex items-center space-x-3">
             <div className="h-10 w-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-white">
               <Shield className="h-5 w-5" />
@@ -52,13 +74,13 @@ export default function FaqPage() {
           <div className="pt-2">
             <Link
               href="/"
-              className="inline-flex items-center space-x-2 text-xs font-semibold text-black bg-white hover:bg-neutral-200 px-4 py-2 rounded-xl transition-all shadow-sm active:scale-[0.98]"
+              className="btn-sheen inline-flex items-center space-x-2 text-xs font-semibold text-black bg-white hover:bg-neutral-200 px-4 py-2 rounded-xl transition-all shadow-sm active:scale-[0.98]"
             >
               <span>Execute Live Audit</span>
               <ArrowRight className="h-3.5 w-3.5" />
             </Link>
           </div>
-        </div>
+        </SpotlightCard>
       </main>
 
       {/* Footer */}

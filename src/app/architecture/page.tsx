@@ -1,9 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
+import gsap from 'gsap';
+import { useGSAP } from '@gsap/react';
 import Header from '@/components/Header';
 import SsrfPlayground from '@/components/SsrfPlayground';
 import ScoringSimulator from '@/components/ScoringSimulator';
+import SpotlightCard from '@/components/SpotlightCard';
 import Link from 'next/link';
 import { 
   ArrowLeft, 
@@ -54,7 +57,25 @@ const ARCH_PILLARS = [
   },
 ];
 
+gsap.registerPlugin(useGSAP);
+
 export default function ArchitecturePage() {
+  const mainRef = useRef<HTMLElement>(null);
+
+  useGSAP(
+    () => {
+      gsap.from('.gsap-arch-card', {
+        y: 16,
+        opacity: 0,
+        duration: 0.45,
+        stagger: 0.06,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+      });
+    },
+    { scope: mainRef }
+  );
+
   return (
     <div className="min-h-screen bg-black text-neutral-100 flex flex-col selection:bg-white selection:text-black relative overflow-x-hidden">
       {/* Top Ambient Spotlight Glow */}
@@ -62,7 +83,7 @@ export default function ArchitecturePage() {
 
       <Header />
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-12">
+      <main ref={mainRef} className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-12">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between">
           <Link
@@ -79,7 +100,7 @@ export default function ArchitecturePage() {
         </div>
 
         {/* Hero Section */}
-        <div className="text-center space-y-3 max-w-2xl mx-auto">
+        <div className="gsap-arch-card text-center space-y-3 max-w-2xl mx-auto">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-neutral-300">
             <Cpu className="h-3.5 w-3.5 text-white" />
             <span>Core Engineering Specifications</span>
@@ -95,17 +116,18 @@ export default function ArchitecturePage() {
         {/* Live SSRF Sandbox Playground */}
         <SsrfPlayground />
 
-        {/* Pillars Grid */}
-        <div className="space-y-6">
+        {/* Pillars Bento Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {ARCH_PILLARS.map((pillar, i) => {
             const Icon = pillar.icon;
+            const isFullWidth = i === ARCH_PILLARS.length - 1;
             return (
-              <div
+              <SpotlightCard
                 key={pillar.title}
-                className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-4 shadow-xl hover:border-white/20 transition-all shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
+                className={`gsap-arch-card ${isFullWidth ? 'md:col-span-2' : ''} rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 space-y-4 shadow-xl transition-all shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] flex flex-col justify-between`}
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center space-x-3">
+                <div className="space-y-4">
+                  <div className="flex items-start space-x-3">
                     <div className="h-10 w-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-white shrink-0">
                       <Icon className="h-5 w-5" />
                     </div>
@@ -113,28 +135,28 @@ export default function ArchitecturePage() {
                       <span className="text-[11px] font-mono text-neutral-400 block">
                         Pillar 0{i + 1} • {pillar.tag}
                       </span>
-                      <h2 className="text-base md:text-lg font-bold text-white tracking-tight">
+                      <h2 className="text-base font-bold text-white tracking-tight">
                         {pillar.title}
                       </h2>
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    {pillar.specs.map((spec) => (
-                      <span
-                        key={spec}
-                        className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-neutral-300"
-                      >
-                        {spec}
-                      </span>
-                    ))}
-                  </div>
+                  <p className="text-xs text-neutral-400 leading-relaxed">
+                    {pillar.description}
+                  </p>
                 </div>
 
-                <p className="text-xs md:text-sm text-neutral-400 leading-relaxed">
-                  {pillar.description}
-                </p>
-              </div>
+                <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/[0.06]">
+                  {pillar.specs.map((spec) => (
+                    <span
+                      key={spec}
+                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-neutral-300"
+                    >
+                      {spec}
+                    </span>
+                  ))}
+                </div>
+              </SpotlightCard>
             );
           })}
         </div>
@@ -182,7 +204,7 @@ export default function ArchitecturePage() {
         </div>
 
         {/* Bottom CTA to Audit Target */}
-        <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-8 text-center space-y-4 max-w-2xl mx-auto shadow-2xl">
+        <SpotlightCard className="gsap-arch-card rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-8 text-center space-y-4 max-w-2xl mx-auto shadow-2xl transition-colors">
           <h3 className="text-lg font-bold text-white tracking-tight">
             Execute a Security Hygiene Audit
           </h3>
@@ -192,13 +214,13 @@ export default function ArchitecturePage() {
           <div className="pt-2">
             <Link
               href="/"
-              className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-sm active:scale-[0.98]"
+              className="btn-sheen inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-sm active:scale-[0.98]"
             >
               <span>Launch Auditor</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
-        </div>
+        </SpotlightCard>
       </main>
 
       {/* Footer */}
