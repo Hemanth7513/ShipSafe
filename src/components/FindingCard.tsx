@@ -23,6 +23,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         text: 'text-red-400',
         bg: 'bg-red-500/[0.08]',
         border: 'border-red-500/30',
+        accent: 'border-l-red-500',
         label: 'CRITICAL',
         icon: AlertCircle,
       };
@@ -31,6 +32,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         text: 'text-orange-400',
         bg: 'bg-orange-500/[0.08]',
         border: 'border-orange-500/30',
+        accent: 'border-l-orange-500',
         label: 'HIGH',
         icon: AlertTriangle,
       };
@@ -39,6 +41,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         text: 'text-amber-400',
         bg: 'bg-amber-500/[0.08]',
         border: 'border-amber-500/30',
+        accent: 'border-l-amber-400',
         label: 'MEDIUM',
         icon: AlertTriangle,
       };
@@ -47,6 +50,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         text: 'text-neutral-300',
         bg: 'bg-white/[0.05]',
         border: 'border-white/15',
+        accent: 'border-l-neutral-400',
         label: 'LOW',
         icon: Info,
       };
@@ -55,6 +59,7 @@ function getSeverityBadge(severity: FindingSeverity) {
         text: 'text-emerald-400',
         bg: 'bg-emerald-500/[0.06]',
         border: 'border-emerald-500/20',
+        accent: 'border-l-emerald-500/60',
         label: 'VERIFIED SAFE',
         icon: CheckCircle2,
       };
@@ -102,7 +107,7 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.3, delay: Math.min(index * 0.05, 0.4), ease: [0.22, 1, 0.36, 1] }}
-      className="w-full rounded-2xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-xl p-5 md:p-6 shadow-lg hover:border-white/20 transition-all space-y-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]"
+      className={`w-full rounded-2xl border border-white/10 border-l-2 ${badge.accent} bg-[#0B0D11]/90 backdrop-blur-xl p-5 md:p-6 shadow-lg hover:border-white/20 transition-all space-y-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]`}
     >
       {/* Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">

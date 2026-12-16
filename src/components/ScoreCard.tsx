@@ -3,7 +3,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { ScanResult, LetterGrade } from '@/lib/types/scan';
-import { FileText, RotateCcw } from 'lucide-react';
+import { FileText, RotateCcw, ShieldCheck, AlertOctagon, Wrench, CheckCircle2 } from 'lucide-react';
 import SpotlightCard from './SpotlightCard';
 
 interface ScoreCardProps {
@@ -18,13 +18,15 @@ function getGradeStyles(grade: LetterGrade) {
     case 'A':
       return {
         text: 'text-emerald-400',
+        stroke: '#34d399',
         bg: 'bg-emerald-500/[0.08]',
         border: 'border-emerald-500/30',
         label: 'Production Hardened',
       };
     case 'B':
       return {
-        text: 'text-neutral-200',
+        text: 'text-neutral-100',
+        stroke: '#e5e5e5',
         bg: 'bg-white/[0.06]',
         border: 'border-white/20',
         label: 'Good Hygiene',
@@ -32,6 +34,7 @@ function getGradeStyles(grade: LetterGrade) {
     case 'C':
       return {
         text: 'text-amber-400',
+        stroke: '#fbbf24',
         bg: 'bg-amber-500/[0.08]',
         border: 'border-amber-500/30',
         label: 'Needs Hardening',
@@ -39,6 +42,7 @@ function getGradeStyles(grade: LetterGrade) {
     case 'D':
       return {
         text: 'text-orange-400',
+        stroke: '#fb923c',
         bg: 'bg-orange-500/[0.08]',
         border: 'border-orange-500/30',
         label: 'High Risk',
@@ -46,6 +50,7 @@ function getGradeStyles(grade: LetterGrade) {
     case 'F':
       return {
         text: 'text-red-400',
+        stroke: '#f87171',
         bg: 'bg-red-500/[0.08]',
         border: 'border-red-500/30',
         label: 'Critical Leaks Detected',
@@ -55,116 +60,156 @@ function getGradeStyles(grade: LetterGrade) {
 
 export default function ScoreCard({ result, onReset, onViewReport, isReportView }: ScoreCardProps) {
   const gradeStyle = getGradeStyles(result.grade);
+  const urgentCount = result.severityCounts.critical + result.severityCounts.high;
+  const hardeningCount = result.severityCounts.medium + result.severityCounts.low;
+  const safeCount = result.severityCounts.info;
+
+  const radius = 42;
+  const circumference = 2 * Math.PI * radius;
+  const clampedScore = Math.max(0, Math.min(100, result.overallScore));
+  const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
   return (
     <motion.div
       initial={{ opacity: 0, y: 16 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-      className="w-full max-w-5xl mx-auto mb-10 print:hidden"
+      className="w-full max-w-6xl mx-auto mb-8 print:hidden"
     >
-      <SpotlightCard className="rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors">
-        <div className="flex flex-col lg:flex-row items-center justify-between gap-8">
-          {/* Left: Grade & Score */}
-          <div className="flex items-center space-x-6">
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 350, damping: 25 }}
-              className={`h-28 w-28 rounded-2xl flex flex-col items-center justify-center border ${gradeStyle.border} ${gradeStyle.bg} transition-all`}
-            >
-              <span className={`text-5xl font-black font-mono tracking-tight ${gradeStyle.text}`}>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        {/* Left Bento Card: Score Ring + Target Identity */}
+        <SpotlightCard className="lg:col-span-7 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col sm:flex-row items-center sm:items-stretch gap-6">
+          {/* Circular Score Ring */}
+          <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
+            <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100">
+              <circle
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke="rgba(255,255,255,0.06)"
+                strokeWidth="7"
+              />
+              <motion.circle
+                cx="50"
+                cy="50"
+                r={radius}
+                fill="none"
+                stroke={gradeStyle.stroke}
+                strokeWidth="7"
+                strokeLinecap="round"
+                strokeDasharray={circumference}
+                initial={{ strokeDashoffset: circumference }}
+                animate={{ strokeDashoffset }}
+                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+              />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={`text-3xl font-black font-mono leading-none ${gradeStyle.text}`}>
                 {result.grade}
               </span>
-              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-1">
-                Score {result.overallScore}/100
+              <span className="text-[10px] font-mono text-neutral-400 mt-1">
+                {result.overallScore}/100
               </span>
-            </motion.div>
+            </div>
+          </div>
 
+          {/* Target Metadata */}
+          <div className="flex-1 flex flex-col justify-between text-center sm:text-left space-y-3">
             <div className="space-y-1.5">
-              <div className="flex items-center space-x-2">
-                <span className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${gradeStyle.border} ${gradeStyle.bg} ${gradeStyle.text}`}>
+              <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                <span className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full border ${gradeStyle.border} ${gradeStyle.bg} ${gradeStyle.text}`}>
                   {gradeStyle.label}
                 </span>
                 {result.isDemoTarget && (
-                  <span className="text-xs font-mono px-2 py-0.5 rounded-full bg-white/[0.05] text-neutral-400 border border-white/10">
+                  <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] text-neutral-400 border border-white/10">
                     Safe Demo Target
                   </span>
                 )}
               </div>
 
-              <h2 className="text-xl md:text-2xl font-bold text-white tracking-tight">
+              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight break-all">
                 {result.targetHost}
               </h2>
+            </div>
 
-              <p className="text-xs text-neutral-400 font-mono">
-                Duration: {(result.durationMs / 1000).toFixed(2)}s • Stack: {result.frameworkDetected || 'Generic Web App'} • IP: {result.resolvedIp}
-              </p>
+            <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-[11px] font-mono text-neutral-400">
+              <span className="px-2.5 py-1 rounded-lg bg-[#050608] border border-white/[0.06]">
+                Stack: <span className="text-neutral-200">{result.frameworkDetected || 'Generic Web App'}</span>
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-[#050608] border border-white/[0.06]">
+                {(result.durationMs / 1000).toFixed(2)}s
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-[#050608] border border-white/[0.06]">
+                IP: {result.resolvedIp}
+              </span>
+            </div>
+          </div>
+        </SpotlightCard>
+
+        {/* Right Bento Card: Priority Breakdown + Actions */}
+        <SpotlightCard className="lg:col-span-5 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col justify-between gap-5">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-red-400">
+                <AlertOctagon className="h-3.5 w-3.5" />
+                <span className="text-lg font-bold font-mono">{urgentCount}</span>
+              </div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-2">
+                Fix Now
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-amber-400">
+                <Wrench className="h-3.5 w-3.5" />
+                <span className="text-lg font-bold font-mono">{hardeningCount}</span>
+              </div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-2">
+                Harden
+              </span>
+            </div>
+
+            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span className="text-lg font-bold font-mono">{safeCount}</span>
+              </div>
+              <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-2">
+                Safe
+              </span>
             </div>
           </div>
 
-          {/* Right: Actions */}
-          <div className="flex items-center space-x-3 w-full lg:w-auto justify-end">
-            {onViewReport && !isReportView && (
+          {/* Action Row */}
+          <div className="flex items-center justify-end gap-2.5">
+            {onViewReport && !isReportView ? (
               <motion.button
                 whileTap={{ scale: 0.98 }}
                 onClick={onViewReport}
-                className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-neutral-200 transition-all shadow-sm cursor-pointer"
+                className="flex-1 flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-neutral-200 transition-all cursor-pointer"
               >
                 <FileText className="h-4 w-4 text-neutral-300" />
                 <span>Recommendations Report</span>
               </motion.button>
+            ) : (
+              <div className="flex-1 flex items-center space-x-2 px-3 py-2 rounded-xl bg-emerald-500/[0.06] border border-emerald-500/20 text-[11px] font-mono text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+                <span>Viewing Report</span>
+              </div>
             )}
 
             <motion.button
               whileTap={{ scale: 0.98 }}
               onClick={onReset}
-              className="flex items-center space-x-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-md cursor-pointer"
+              className="flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-md cursor-pointer shrink-0"
             >
               <RotateCcw className="h-4 w-4" />
               <span>New Audit</span>
             </motion.button>
           </div>
-        </div>
-
-        {/* Severity Metrics Bar */}
-        <div className="mt-8 pt-6 border-t border-white/[0.06] grid grid-cols-2 sm:grid-cols-5 gap-3">
-          <div className="bg-[#050608]/70 rounded-xl p-3.5 border border-white/[0.06] text-center">
-            <div className="text-lg font-bold text-red-400 font-mono">
-              {result.severityCounts.critical}
-            </div>
-            <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-medium mt-0.5">Critical</div>
-          </div>
-
-          <div className="bg-[#050608]/70 rounded-xl p-3.5 border border-white/[0.06] text-center">
-            <div className="text-lg font-bold text-orange-400 font-mono">
-              {result.severityCounts.high}
-            </div>
-            <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-medium mt-0.5">High</div>
-          </div>
-
-          <div className="bg-[#050608]/70 rounded-xl p-3.5 border border-white/[0.06] text-center">
-            <div className="text-lg font-bold text-amber-400 font-mono">
-              {result.severityCounts.medium}
-            </div>
-            <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-medium mt-0.5">Medium</div>
-          </div>
-
-          <div className="bg-[#050608]/70 rounded-xl p-3.5 border border-white/[0.06] text-center">
-            <div className="text-lg font-bold text-neutral-200 font-mono">
-              {result.severityCounts.low}
-            </div>
-            <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-medium mt-0.5">Low</div>
-          </div>
-
-          <div className="bg-[#050608]/70 rounded-xl p-3.5 border border-white/[0.06] text-center col-span-2 sm:col-span-1">
-            <div className="text-lg font-bold text-neutral-400 font-mono">
-              {result.severityCounts.info}
-            </div>
-            <div className="text-[11px] text-neutral-400 uppercase tracking-wider font-medium mt-0.5">Info / Safe</div>
-          </div>
-        </div>
-      </SpotlightCard>
+        </SpotlightCard>
+      </div>
     </motion.div>
   );
 }
