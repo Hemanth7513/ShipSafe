@@ -234,6 +234,22 @@ function runHeadersTests() {
     'Honors sha384- hash in script-src alongside unsafe-inline fallback'
   );
 
+  const nonceCspFindings = analyzeHeadersAndCookies({
+    url: 'https://nonce-app.com',
+    headers: {
+      'content-security-policy': "default-src 'self'; script-src 'self' 'nonce-rAnd0mN0nce123==' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
+      'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+      'x-frame-options': 'DENY',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin'
+    }
+  });
+
+  assert(
+    nonceCspFindings.length === 0,
+    'Nonce-based CSP with strict-dynamic yields 0 header findings'
+  );
+
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);
   console.log(`========================================\n`);

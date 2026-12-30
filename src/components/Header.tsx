@@ -4,7 +4,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, X, Terminal, Search } from 'lucide-react';
-import { motion } from 'framer-motion';
+import { motion, useScroll, useSpring, useMotionValueEvent } from 'framer-motion';
 import Logo from './Logo';
 import MorphIcon from './ui/MorphIcon';
 
@@ -19,7 +19,22 @@ const NAV_ITEMS = [
 export default function Header() {
   const pathname = usePathname();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [hasScrolled, setHasScrolled] = useState(false);
   const headerRef = useRef<HTMLElement>(null);
+
+  const { scrollY, scrollYProgress } = useScroll();
+  const smoothProgress = useSpring(scrollYProgress, {
+    stiffness: 280,
+    damping: 32,
+    restDelta: 0.001,
+  });
+
+  useMotionValueEvent(scrollY, 'change', (latest) => {
+    const next = latest > 12;
+    if (next !== hasScrolled) {
+      setHasScrolled(next);
+    }
+  });
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -165,6 +180,17 @@ export default function Header() {
           })}
         </div>
       )}
+
+      {/* Subtle Scroll Progress Hairline */}
+      <motion.div
+        aria-hidden="true"
+        style={{
+          scaleX: smoothProgress,
+          transformOrigin: '0% 50%',
+          opacity: hasScrolled ? 1 : 0,
+        }}
+        className="pointer-events-none absolute bottom-0 left-0 right-0 h-[1.5px] bg-gradient-to-r from-white/30 via-white/70 to-emerald-400/80 transition-opacity duration-200"
+      />
     </header>
   );
 }

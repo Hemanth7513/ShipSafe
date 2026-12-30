@@ -126,7 +126,7 @@ function getSelfScanResult(): ScanResult {
   const headerFindings = analyzeHeadersAndCookies({
     url: 'https://shipsafe.dev',
     headers: {
-      'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
+      'content-security-policy': "default-src 'self'; script-src 'self' 'nonce-per-request-example' 'strict-dynamic'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests;",
       'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
       'x-frame-options': 'DENY',
       'x-content-type-options': 'nosniff',
@@ -138,6 +138,18 @@ function getSelfScanResult(): ScanResult {
   });
 
   const infoFindings: Finding[] = [
+    {
+      id: 'INFO-CSP-NONCE-ACTIVE',
+      category: 'headers',
+      severity: 'info',
+      deduction: 0,
+      title: 'Strict Nonce-Based CSP & Transport Headers Active',
+      owaspMapping: 'OWASP ASVS V14.4 - HTTP Security Headers',
+      impact: 'Per-request cryptographic nonces with strict-dynamic, HSTS preload, anti-clickjacking, nosniff, and COOP/CORP headers are enforced.',
+      remediationSummary: 'Continue rotating nonces per request via Next.js middleware.',
+      assetUrl: 'https://shipsafe.dev',
+      fixPrompt: 'No action required.'
+    },
     {
       id: 'INFO-NO-SECRETS-EXPOSED',
       category: 'secrets',

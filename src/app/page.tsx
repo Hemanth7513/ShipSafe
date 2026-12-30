@@ -12,7 +12,7 @@ import RecommendationsReport from '@/components/RecommendationsReport';
 import SpotlightCard from '@/components/SpotlightCard';
 import MagneticButton from '@/components/ui/MagneticButton';
 import GlassDropdown, { DropdownOption } from '@/components/ui/GlassDropdown';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useScroll, useTransform } from 'framer-motion';
 import {
   ScanResult,
   ScanProgressEvent,
@@ -118,6 +118,8 @@ export default function Home() {
 
   const inputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const { scrollY } = useScroll();
+  const backdropParallaxY = useTransform(scrollY, [0, 600], [0, -28]);
 
   const handleReset = useCallback(() => {
     abortControllerRef.current?.abort();
@@ -510,11 +512,12 @@ export default function Home() {
   return (
     <div className="min-h-screen text-neutral-100 flex flex-col selection:bg-white selection:text-black relative overflow-x-hidden">
       {/* Interactive 3D WebGL Telemetry Backdrop */}
-      <div
+      <motion.div
         className={`pointer-events-none fixed inset-x-0 top-12 flex justify-center z-0 transition-opacity duration-700 print:hidden ${
           sceneMode === 'result' ? 'opacity-25' : sceneMode === 'scanning' ? 'opacity-80' : 'opacity-55'
         }`}
         style={{
+          y: backdropParallaxY,
           maskImage: 'radial-gradient(circle at 50% 45%, black 35%, transparent 75%)',
           WebkitMaskImage: 'radial-gradient(circle at 50% 45%, black 35%, transparent 75%)',
         }}
@@ -524,7 +527,7 @@ export default function Home() {
           grade={result?.grade}
           className="w-[340px] h-[340px] sm:w-[460px] sm:h-[460px]"
         />
-      </div>
+      </motion.div>
 
       <div className="print:hidden">
         <Header />

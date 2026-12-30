@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { Inter, JetBrains_Mono } from "next/font/google";
 import { Toaster } from "sonner";
 import MotionProvider from "@/components/MotionProvider";
 import CommandMenu from "@/components/ui/CommandMenu";
+import ScrollToTop from "@/components/ui/ScrollToTop";
 import "./globals.css";
 
 const inter = Inter({
@@ -28,14 +30,18 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Reading request headers opts pages into per-request SSR so Next.js applies the middleware CSP nonce
+  const nonce = headers().get("x-nonce") ?? undefined;
+
   return (
-    <html lang="en">
+    <html lang="en" data-csp-nonce={nonce ? "active" : undefined}>
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased selection:bg-white selection:text-black`}
       >
         <MotionProvider>
           {children}
           <CommandMenu />
+          <ScrollToTop />
           <Toaster
             theme="dark"
             position="bottom-right"
