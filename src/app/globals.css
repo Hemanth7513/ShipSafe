@@ -29,6 +29,47 @@ code, kbd, samp, pre, .font-mono {
   font-feature-settings: "calt" 1, "zero" 1;
 }
 
+@layer components {
+  /* Liquid Glass primary surface with specular top/bottom rim and refraction blur */
+  .liquid-glass {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.065) 0%,
+      rgba(15, 17, 23, 0.72) 22%,
+      rgba(9, 11, 15, 0.84) 100%
+    );
+    backdrop-filter: blur(28px) saturate(160%);
+    -webkit-backdrop-filter: blur(28px) saturate(160%);
+    border: 1px solid rgba(255, 255, 255, 0.13);
+    box-shadow:
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.18),
+      inset 0 -1px 0 0 rgba(255, 255, 255, 0.04),
+      0 20px 45px -20px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Recessed Liquid Glass inner well */
+  .liquid-glass-well {
+    background: rgba(255, 255, 255, 0.025);
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+  }
+
+  /* Floating Liquid Glass pill bar */
+  .liquid-glass-pill {
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.07) 0%,
+      rgba(255, 255, 255, 0.025) 100%
+    );
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.15);
+  }
+}
+
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;

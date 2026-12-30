@@ -100,7 +100,7 @@ export default function ArchitecturePage() {
             return (
               <SpotlightCard
                 key={pillar.title}
-                className={`${isFullWidth ? 'md:col-span-2' : ''} rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 space-y-4 transition-colors shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)] flex flex-col justify-between`}
+                className={`${isFullWidth ? 'md:col-span-2' : ''} rounded-3xl liquid-glass hover:border-white/25 p-6 space-y-4 transition-colors flex flex-col justify-between`}
               >
                 <div className="space-y-4">
                   <div className="flex items-start space-x-3">
@@ -139,7 +139,7 @@ export default function ArchitecturePage() {
 
         <ScoringSimulator />
 
-        <SpotlightCard className="rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-8 text-center space-y-4 max-w-2xl mx-auto transition-colors shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
+        <SpotlightCard className="rounded-3xl liquid-glass hover:border-white/25 p-8 text-center space-y-4 max-w-2xl mx-auto transition-colors">
           <h3 className="text-lg font-bold text-white tracking-tight">
             Run a Live Audit
           </h3>

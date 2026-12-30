@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, HelpCircle, Shield, Lock, Zap, FileCode } from 'lucide-react';
 
 interface FaqItem {
@@ -42,7 +43,7 @@ export default function FaqSection() {
   return (
     <div className="space-y-6 pt-4">
       <div className="text-center space-y-2 max-w-2xl mx-auto">
-        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-neutral-300">
+        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full liquid-glass-pill text-xs font-mono text-neutral-300">
           <HelpCircle className="h-3.5 w-3.5 text-white" />
           <span>Architecture &amp; Safety FAQ</span>
         </div>
@@ -59,22 +60,22 @@ export default function FaqSection() {
           const isOpen = openIndex === index;
           const Icon = faq.icon;
           return (
-            <div
+            <motion.div
               key={faq.question}
-              className={`rounded-2xl border transition-all overflow-hidden ${
-                isOpen 
-                  ? 'bg-[#0B0D11] border-white/20 shadow-lg' 
-                  : 'bg-[#0B0D11]/60 border-white/[0.08] hover:border-white/15'
+              layout
+              className={`rounded-2xl transition-colors overflow-hidden ${
+                isOpen ? 'liquid-glass border-white/20' : 'liquid-glass-well hover:border-white/15'
               }`}
             >
-              <button
+              <motion.button
                 type="button"
                 aria-expanded={isOpen}
+                whileTap={{ scale: 0.99 }}
                 onClick={() => toggle(index)}
-                className="w-full p-5 text-left flex items-center justify-between gap-4 select-none"
+                className="w-full p-5 text-left flex items-center justify-between gap-4 select-none cursor-pointer"
               >
                 <div className="flex items-center space-x-3.5">
-                  <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 border transition-colors ${
+                  <div className={`h-8 w-8 rounded-xl flex items-center justify-center shrink-0 border transition-colors ${
                     isOpen ? 'bg-white text-black border-white' : 'bg-white/[0.05] text-neutral-300 border-white/10'
                   }`}>
                     <Icon className="h-4 w-4" />
@@ -84,23 +85,32 @@ export default function FaqSection() {
                   </h3>
                 </div>
 
-                <div className={`transform transition-transform shrink-0 text-neutral-400 ${isOpen ? 'rotate-180' : ''}`}>
+                <motion.div
+                  animate={{ rotate: isOpen ? 180 : 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="shrink-0 text-neutral-400"
+                >
                   <ChevronDown className="h-4 w-4" />
-                </div>
-              </button>
+                </motion.div>
+              </motion.button>
 
-              <div
-                className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-                  isOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
-                }`}
-              >
-                <div className="overflow-hidden">
-                  <div className="px-5 pb-5 pt-1 text-xs md:text-sm text-neutral-400 leading-relaxed border-t border-white/[0.04]">
-                    {faq.answer}
-                  </div>
-                </div>
-              </div>
-            </div>
+              <AnimatePresence initial={false}>
+                {isOpen && (
+                  <motion.div
+                    key="faq-body"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                    <div className="px-5 pb-5 pt-2 text-xs md:text-sm text-neutral-400 leading-relaxed border-t border-white/[0.06]">
+                      {faq.answer}
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </motion.div>
           );
         })}
       </div>

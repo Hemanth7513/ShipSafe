@@ -86,6 +86,7 @@ export interface ScanRequest {
 export interface SSRFValidationResult {
   allowed: boolean;
   resolvedIp?: string;
+  resolvedIps?: Array<{ address: string; family: 4 | 6 }>;
   hostname?: string;
   error?: string;
 }

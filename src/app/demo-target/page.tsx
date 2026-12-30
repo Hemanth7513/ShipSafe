@@ -4,7 +4,7 @@ import { ArrowLeft, Play } from 'lucide-react';
 export default function DemoTargetPage() {
   return (
     <div className="min-h-screen text-neutral-100 flex flex-col items-center justify-center p-6 selection:bg-white selection:text-black">
-      <div className="max-w-xl w-full bg-[#0B0D11]/90 border border-white/10 rounded-2xl p-8 backdrop-blur-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+      <div className="max-w-xl w-full liquid-glass rounded-2xl p-8">
         <div className="flex items-center space-x-2.5 mb-4">
           <span className="h-2 w-2 rounded-full bg-white" />
           <span className="text-xs font-mono uppercase tracking-wider text-neutral-400 font-semibold">

@@ -72,10 +72,13 @@ Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsa
       ? defaultSrcMatch[1]
       : csp;
 
+    const hasScriptNonceOrHash = /(?:^|\s)'?(?:nonce-|sha256-|sha384-|sha512-)/i.test(
+      effectiveScriptDirective
+    );
+
     if (
       effectiveScriptDirective.includes("'unsafe-inline'") &&
-      !csp.includes('nonce-') &&
-      !csp.includes('sha256-')
+      !hasScriptNonceOrHash
     ) {
       findings.push({
         id: 'HDR-WEAK-CSP-UNSAFE-INLINE',
@@ -120,6 +123,21 @@ Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsa
         fixPrompt: `My Content-Security-Policy uses a wildcard (*) in script-src. Replace it with 'self' and explicit trusted origins.`
       });
     }
+
+    if (/(?:^|\s)data:/i.test(effectiveScriptDirective)) {
+      findings.push({
+        id: 'HDR-WEAK-CSP-DATA-URI',
+        category: 'headers',
+        severity: 'medium',
+        deduction: 10,
+        title: 'Weak Content-Security-Policy (data: URI in script-src)',
+        owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.3)',
+        impact: 'Allowing data: URIs in script-src permits attackers to execute arbitrary inline scripts encoded as base64 data URLs.',
+        remediationSummary: 'Remove data: from script-src and default-src directives.',
+        maskedEvidence: csp.slice(0, 100) + (csp.length > 100 ? '...' : ''),
+        fixPrompt: `Remove data: from my Content-Security-Policy script-src directive.`
+      });
+    }
   }
 
   // 2. Strict-Transport-Security (HSTS) — OWASP A02:2021 / ASVS V14.4.5
@@ -151,6 +169,19 @@ Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsa
           remediationSummary: 'Increase max-age to at least 31536000 (1 year) or 63072000 (2 years) with includeSubDomains.',
           maskedEvidence: hsts,
           fixPrompt: `Update my Strict-Transport-Security header to max-age=63072000; includeSubDomains; preload.`
+        });
+      } else if (!/includesubdomains/i.test(hsts)) {
+        findings.push({
+          id: 'HDR-HSTS-NO-SUBDOMAINS',
+          category: 'headers',
+          severity: 'low',
+          deduction: 3,
+          title: 'HSTS Missing includeSubDomains Directive',
+          owaspMapping: 'OWASP A02:2021 - Cryptographic Failures (ASVS V14.4.5)',
+          impact: 'Without includeSubDomains, subdomains remain vulnerable to SSL-stripping and cookie injection over HTTP.',
+          remediationSummary: 'Append includeSubDomains to Strict-Transport-Security.',
+          maskedEvidence: hsts,
+          fixPrompt: `Add includeSubDomains to my Strict-Transport-Security header.`
         });
       }
     }
@@ -263,18 +294,20 @@ Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsa
       fixPrompt: `My CORS configuration permits Access-Control-Allow-Origin: * alongside Access-Control-Allow-Credentials: true.
 Fix this by validating incoming Origin headers against a strict allowlist of trusted origins.`
     });
-  } else if (corsOrigin?.toLowerCase() === 'null' && corsCredentials?.toLowerCase() === 'true') {
+  } else if (corsOrigin?.toLowerCase() === 'null') {
+    const withCreds = corsCredentials?.toLowerCase() === 'true';
     findings.push({
-      id: 'CORS-NULL-ORIGIN-WITH-CREDENTIALS',
+      id: withCreds ? 'CORS-NULL-ORIGIN-WITH-CREDENTIALS' : 'CORS-NULL-ORIGIN',
       category: 'cors',
-      severity: 'high',
-      deduction: 25,
-      title: 'Dangerous CORS: Null Origin Allowed with Credentials',
+      severity: withCreds ? 'high' : 'medium',
+      deduction: withCreds ? 25 : 10,
+      title: withCreds
+        ? 'Dangerous CORS: Null Origin Allowed with Credentials'
+        : 'Insecure CORS: Null Origin Allowed',
       owaspMapping: 'OWASP A01:2021 - Broken Access Control (ASVS V14.5.3)',
-      impact: 'Sandboxed iframes and local contexts send Origin: null. Trusting "null" with credentials allows untrusted pages to read authenticated responses.',
+      impact: 'Sandboxed iframes and local contexts send Origin: null. Trusting "null" allows untrusted sandboxed pages to read responses across origins.',
       remediationSummary: 'Reject "null" origins in CORS middleware and restrict Access-Control-Allow-Origin to an explicit HTTPS allowlist.',
-      fixPrompt: `My CORS configuration allows Access-Control-Allow-Origin: null with Access-Control-Allow-Credentials: true.
-Fix this by rejecting null origins and matching only explicit trusted origins.`
+      fixPrompt: `My CORS configuration allows Access-Control-Allow-Origin: null. Fix this by rejecting null origins and matching only explicit trusted HTTPS origins.`
     });
   }
 
@@ -291,7 +324,9 @@ Fix this by rejecting null origins and matching only explicit trusted origins.`
     const hasSecure = attrs.includes('secure');
     const sameSiteAttr = attrs.find((a) => a === 'samesite' || a.startsWith('samesite='));
     const isSameSiteNone = sameSiteAttr === 'samesite=none';
-    const isAuthCookie = /(sess|token|auth|jwt|sid|key)/i.test(cookieName);
+    const isAuthCookie = /(sess|token|auth|jwt|sid|key|csrf|xsrf|refresh|id_token)/i.test(
+      cookieName
+    );
 
     if (isAuthCookie && !hasHttpOnly) {
       findings.push({

@@ -8,6 +8,8 @@ export interface ValidationResult {
   error?: string;
 }
 
+const MAX_URL_LENGTH = 2048;
+
 /**
  * Validates target URL syntax and ensures user confirmed audit permission.
  */
@@ -17,6 +19,14 @@ export function validateScanRequest(
 ): ValidationResult {
   if (!rawUrl || typeof rawUrl !== 'string' || !rawUrl.trim()) {
     return { valid: false, error: 'A target URL is required.' };
+  }
+
+  if (rawUrl.length > MAX_URL_LENGTH) {
+    return { valid: false, error: `Target URL exceeds maximum length (${MAX_URL_LENGTH} characters).` };
+  }
+
+  if (/[\x00-\x1f\x7f]/.test(rawUrl)) {
+    return { valid: false, error: 'Target URL contains invalid control characters.' };
   }
 
   if (!confirmedOwnership) {

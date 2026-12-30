@@ -126,6 +126,24 @@ function runSecretsTests() {
     'Ensures raw sensitive body is stripped from evidence'
   );
 
+  // 7. No OpenAI Regex Overlap & Placeholder Before Real Key
+  const shortProjectKey = ['sk', 'proj', '9A8b7C6d5E4f3G2h1I0jKlMnOpQrStUvWxYz1234567890abcdefghijklmnopqrstuvwxyz1234567890abcd'].join('-');
+  const overlapFindings = scanSourceForSecrets(`const k = "${shortProjectKey}";`);
+  assert(
+    overlapFindings.length === 1 && overlapFindings[0].id === 'SEC-OPENAI-PROJECT-KEY',
+    '88-char sk-proj- key produces exactly 1 finding without matching legacy rule'
+  );
+
+  const placeholderFirstBundle = `
+    const sample = "sk_live_placeholder_0000000000000000000000";
+    const real = "${mockStripeSecret}";
+  `;
+  const placeholderFirstFindings = scanSourceForSecrets(placeholderFirstBundle);
+  assert(
+    placeholderFirstFindings.some(f => f.id === 'SEC-STRIPE-LIVE-SECRET'),
+    'Detects real secret even when placeholder appears earlier in same bundle'
+  );
+
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);
   console.log(`========================================\n`);

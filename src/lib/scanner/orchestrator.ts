@@ -1,4 +1,3 @@
-import * as cheerio from 'cheerio';
 import { validateUrlForSSRF } from './ssrf/guard';
 import { safeFetch } from './fetcher/client';
 import { analyzeHeadersAndCookies } from './analyzers/headers';
@@ -19,6 +18,7 @@ export interface OrchestratorOptions {
 const DEFAULT_MAX_SCRIPTS = 15;
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const DEFAULT_CONCURRENCY = 4;
+const MAX_HTML_SCAN_CHARS = 1_000_000;
 
 function throwIfAborted(signal?: AbortSignal) {
   if (signal?.aborted) {
@@ -26,6 +26,38 @@ function throwIfAborted(signal?: AbortSignal) {
     err.name = 'AbortError';
     throw err;
   }
+}
+
+/**
+ * Extracts unique same-origin <script src="..."> URLs in bounded linear time
+ * without relying on deep-nesting-vulnerable HTML DOM tree builders.
+ */
+export function extractSameOriginScriptUrls(html: string, baseUrl: string): string[] {
+  const slice = html.slice(0, MAX_HTML_SCAN_CHARS).replace(/<!--[\s\S]*?-->/g, '');
+  const baseOrigin = new URL(baseUrl).origin;
+  const urls: string[] = [];
+  const seen = new Set<string>();
+
+  const scriptTagRegex = /<script\b[^>]*\bsrc\s*=\s*(?:"([^"]+)"|'([^']+)'|([^\s>]+))/gi;
+  let match: RegExpExecArray | null;
+  while ((match = scriptTagRegex.exec(slice)) !== null) {
+    const rawSrc = (match[1] ?? match[2] ?? match[3] ?? '').trim();
+    if (!rawSrc) continue;
+    try {
+      const parsed = new URL(rawSrc, baseUrl);
+      if (parsed.origin === baseOrigin && (parsed.protocol === 'http:' || parsed.protocol === 'https:')) {
+        const fullUrl = parsed.toString();
+        if (!seen.has(fullUrl)) {
+          seen.add(fullUrl);
+          urls.push(fullUrl);
+        }
+      }
+    } catch {
+      // Ignore malformed script src
+    }
+  }
+
+  return urls;
 }
 
 export function detectFramework(
@@ -114,7 +146,7 @@ export async function runPassiveAudit(
 
   throwIfAborted(signal);
 
-  // Step 3: Discover Script Bundles in HTML
+  // Step 3: Discover Same-Origin Script Bundles in HTML
   options.onProgress?.({
     step: 'discovering_scripts',
     message: 'Parsing HTML structure to discover client JavaScript bundles...',
@@ -122,30 +154,8 @@ export async function runPassiveAudit(
     progressPercent: 45
   });
 
-  const $ = cheerio.load(rootFetch.body);
   const targetParsedUrl = new URL(rootFetch.finalUrl);
-  const discoveredScriptUrls: string[] = [];
-  const seenScriptUrls = new Set<string>();
-
-  $('script[src]').each((_, el) => {
-    const src = $(el).attr('src');
-    if (!src) return;
-
-    try {
-      const fullUrl = new URL(src, rootFetch.finalUrl).toString();
-      const parsedFull = new URL(fullUrl);
-
-      if (parsedFull.origin === targetParsedUrl.origin) {
-        if (!seenScriptUrls.has(fullUrl)) {
-          seenScriptUrls.add(fullUrl);
-          discoveredScriptUrls.push(fullUrl);
-        }
-      }
-    } catch {
-      // Ignore invalid script src attributes
-    }
-  });
-
+  const discoveredScriptUrls = extractSameOriginScriptUrls(rootFetch.body, rootFetch.finalUrl);
   const frameworkDetected = detectFramework(rootFetch.body, discoveredScriptUrls, rootFetch.headers);
 
   // Step 4: Download & Inspect JavaScript Bundles with concurrency batching
@@ -193,9 +203,15 @@ export async function runPassiveAudit(
         const mapMatch = scriptRes.body.match(/\/\/#\s*sourceMappingURL=([^\s]+)/);
         if (mapMatch && mapMatch[1]) {
           try {
-            const mapFullUrl = new URL(mapMatch[1], scriptUrl).toString();
-            if (!sourceMapUrlsToCheck.includes(mapFullUrl)) {
-              sourceMapUrlsToCheck.push(mapFullUrl);
+            const parsedMapUrl = new URL(mapMatch[1], scriptUrl);
+            if (
+              parsedMapUrl.origin === targetParsedUrl.origin &&
+              (parsedMapUrl.protocol === 'http:' || parsedMapUrl.protocol === 'https:')
+            ) {
+              const mapFullUrl = parsedMapUrl.toString();
+              if (!sourceMapUrlsToCheck.includes(mapFullUrl)) {
+                sourceMapUrlsToCheck.push(mapFullUrl);
+              }
             }
           } catch {
             // Ignore invalid map url
@@ -215,7 +231,7 @@ export async function runPassiveAudit(
     progressPercent: 85
   });
 
-  const artifactPaths = ['/.env', '/.git/config', '/swagger.json'];
+  const artifactPaths = ['/.env', '/.env.local', '/.git/config', '/swagger.json', '/openapi.json'];
   const baseOrigin = targetParsedUrl.origin;
   const artifactUrls = artifactPaths.map(path => `${baseOrigin}${path}`);
 
@@ -289,6 +305,17 @@ export async function runPassiveAudit(
     }
   }
 
+  // Deduplicate identical findings across multiple JS chunks / source maps
+  const uniqueFindings: Finding[] = [];
+  const seenFindingKeys = new Set<string>();
+  for (const f of findings) {
+    const dedupKey = `${f.id}::${f.maskedEvidence || f.title}`;
+    if (!seenFindingKeys.has(dedupKey)) {
+      seenFindingKeys.add(dedupKey);
+      uniqueFindings.push(f);
+    }
+  }
+
   options.onProgress?.({
     step: 'calculating_score',
     message: 'Computing weighted score and generating remediation prompts...',
@@ -297,7 +324,7 @@ export async function runPassiveAudit(
   });
 
   const durationMs = Date.now() - startTime;
-  const { overallScore, grade, severityCounts } = calculateScoreAndGrade(findings);
+  const { overallScore, grade, severityCounts } = calculateScoreAndGrade(uniqueFindings);
 
   options.onProgress?.({
     step: 'completed',
@@ -316,7 +343,7 @@ export async function runPassiveAudit(
     overallScore,
     grade,
     severityCounts,
-    findings,
+    findings: uniqueFindings,
     scannedAssets,
     frameworkDetected,
     isDemoTarget: false,

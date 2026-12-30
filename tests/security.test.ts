@@ -1,6 +1,13 @@
 import { validateScanRequest } from '../src/lib/security/validate';
-import { checkRateLimit, getClientIp, pruneExpiredEntries, resetRateLimits } from '../src/lib/security/rate-limit';
-import { detectFramework, runPassiveAudit } from '../src/lib/scanner/orchestrator';
+import {
+  acquireScanSlot,
+  checkRateLimit,
+  getClientIp,
+  pruneExpiredEntries,
+  releaseScanSlot,
+  resetRateLimits,
+} from '../src/lib/security/rate-limit';
+import { detectFramework, extractSameOriginScriptUrls, runPassiveAudit } from '../src/lib/scanner/orchestrator';
 
 async function runSecurityTests() {
   console.log('🧪 Starting Security & Rate-Limiter Defensive Test Suite...\n');
@@ -95,6 +102,26 @@ async function runSecurityTests() {
     abortedCleanly = err instanceof Error && err.name === 'AbortError';
   }
   assert(abortedCleanly, 'Aborts runPassiveAudit cleanly when AbortSignal is triggered');
+
+  const tooLongUrl = 'https://example.com/' + 'a'.repeat(2100);
+  assert(!validateScanRequest(tooLongUrl, true).valid, 'Rejects URLs exceeding 2048 characters');
+  assert(!validateScanRequest('https://example.com/\x00test', true).valid, 'Rejects URLs with control characters');
+
+  resetRateLimits();
+  assert(acquireScanSlot('203.0.113.10'), 'Allows 1st concurrent scan slot');
+  assert(acquireScanSlot('203.0.113.10'), 'Allows 2nd concurrent scan slot');
+  assert(!acquireScanSlot('203.0.113.10'), 'Blocks 3rd concurrent scan slot for same IP');
+  releaseScanSlot('203.0.113.10');
+  assert(acquireScanSlot('203.0.113.10'), 'Re-allows slot after release');
+
+  const scripts = extractSameOriginScriptUrls(
+    '<!-- <script src="/ignored.js"></script> --><script src="/_next/a.js"></script><script src="https://evil.com/x.js"></script>',
+    'https://app.example.com/'
+  );
+  assert(
+    scripts.length === 1 && scripts[0] === 'https://app.example.com/_next/a.js',
+    'Extracts only non-commented same-origin script URLs'
+  );
 
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);

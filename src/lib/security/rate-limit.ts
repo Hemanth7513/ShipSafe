@@ -1,8 +1,7 @@
 import { NextRequest } from 'next/server';
 
 /**
- * Sliding-window rate limiter per client IP with automatic memory cleanup.
- * Enforces abuse limits for live scans while allowing uninhibited access to /demo-target.
+ * Sliding-window rate limiter & per-IP concurrency guard with automatic memory cleanup.
  */
 
 interface RateLimitEntry {
@@ -11,8 +10,10 @@ interface RateLimitEntry {
 }
 
 const ipStore = new Map<string, RateLimitEntry>();
+const activeScansByIp = new Map<string, number>();
 
 const MAX_SCANS_PER_WINDOW = 10;
+const MAX_CONCURRENT_PER_IP = 2;
 const WINDOW_MS = 60 * 60 * 1000; // 1 hour sliding window
 const MAX_TRACKED_IPS = 10_000; // Hard cap on memory to prevent memory exhaustion DoS
 let lastPrunedAt = 0;
@@ -24,9 +25,6 @@ export interface RateLimitResult {
   resetInSeconds: number;
 }
 
-/**
- * Prunes expired entries from the IP store to prevent memory leaks.
- */
 export function pruneExpiredEntries(now = Date.now()): number {
   let pruned = 0;
   for (const [ip, entry] of ipStore.entries()) {
@@ -39,32 +37,40 @@ export function pruneExpiredEntries(now = Date.now()): number {
   return pruned;
 }
 
-/**
- * Resets the in-memory rate limit store (useful for automated testing).
- */
 export function resetRateLimits(): void {
   ipStore.clear();
+  activeScansByIp.clear();
   lastPrunedAt = 0;
 }
 
-/**
- * Returns the current number of tracked IP records.
- */
 export function getTrackedIpCount(): number {
   return ipStore.size;
 }
 
-/**
- * Checks whether an IP address is within its permitted scan quota.
- */
+export function acquireScanSlot(ip: string): boolean {
+  const active = activeScansByIp.get(ip) || 0;
+  if (active >= MAX_CONCURRENT_PER_IP) {
+    return false;
+  }
+  activeScansByIp.set(ip, active + 1);
+  return true;
+}
+
+export function releaseScanSlot(ip: string): void {
+  const active = activeScansByIp.get(ip) || 0;
+  if (active <= 1) {
+    activeScansByIp.delete(ip);
+  } else {
+    activeScansByIp.set(ip, active - 1);
+  }
+}
+
 export function checkRateLimit(ip: string): RateLimitResult {
   const now = Date.now();
 
-  // Periodically prune expired entries or if store exceeds threshold
   if (now - lastPrunedAt > PRUNE_INTERVAL_MS || ipStore.size >= MAX_TRACKED_IPS) {
     pruneExpiredEntries(now);
 
-    // If still over hard cap after pruning expired records, drop oldest entries
     if (ipStore.size >= MAX_TRACKED_IPS) {
       const keysToDelete = Array.from(ipStore.keys()).slice(0, Math.floor(MAX_TRACKED_IPS * 0.2));
       for (const k of keysToDelete) {
@@ -75,7 +81,6 @@ export function checkRateLimit(ip: string): RateLimitResult {
 
   const entry = ipStore.get(ip);
 
-  // If no entry exists or window expired, reset
   if (!entry || now > entry.resetAt) {
     ipStore.set(ip, {
       count: 1,
@@ -88,7 +93,6 @@ export function checkRateLimit(ip: string): RateLimitResult {
     };
   }
 
-  // If exceeded limit
   if (entry.count >= MAX_SCANS_PER_WINDOW) {
     return {
       allowed: false,
@@ -97,7 +101,6 @@ export function checkRateLimit(ip: string): RateLimitResult {
     };
   }
 
-  // Increment count
   entry.count += 1;
   return {
     allowed: true,
@@ -111,19 +114,15 @@ export function checkRateLimit(ip: string): RateLimitResult {
  * before falling back to X-Forwarded-For or localhost.
  */
 export function getClientIp(req: NextRequest): string {
-  // 1. Cloudflare connecting IP
   const cfIp = req.headers.get('cf-connecting-ip');
   if (cfIp && cfIp.trim()) return cfIp.trim();
 
-  // 2. Standard X-Real-IP set by trusted reverse proxies (Nginx / Vercel / AWS ALB)
   const realIp = req.headers.get('x-real-ip');
   if (realIp && realIp.trim()) return realIp.trim();
 
-  // 3. NextRequest direct IP property if provided by platform runtime
   const directIp = (req as unknown as { ip?: string }).ip;
   if (directIp && directIp.trim()) return directIp.trim();
 
-  // 4. X-Forwarded-For: take first non-empty IP
   const xForwardedFor = req.headers.get('x-forwarded-for');
   if (xForwardedFor) {
     const clientCandidate = xForwardedFor.split(',')[0]?.trim();

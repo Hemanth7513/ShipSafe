@@ -21,29 +21,30 @@ export async function validateUrlForSSRF(rawUrl: string): Promise<SSRFValidation
 
   // 1. Strict Protocol Whitelist (HTTP/HTTPS only)
   if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
-    return { 
-      allowed: false, 
-      error: `Forbidden protocol "${parsedUrl.protocol}". Only http: and https: are permitted.` 
+    return {
+      allowed: false,
+      error: `Forbidden protocol "${parsedUrl.protocol}". Only http: and https: are permitted.`,
     };
   }
 
   // 2. Reject embedded user credentials (e.g., http://user:pass@evil.com)
   if (parsedUrl.username || parsedUrl.password) {
-    return { 
-      allowed: false, 
-      error: 'URLs containing embedded authentication credentials are not permitted.' 
+    return {
+      allowed: false,
+      error: 'URLs containing embedded authentication credentials are not permitted.',
     };
   }
 
   // 3. Strict Port Restriction (Default 80, 443 only)
   if (parsedUrl.port && parsedUrl.port !== '80' && parsedUrl.port !== '443') {
-    return { 
-      allowed: false, 
-      error: `Forbidden port "${parsedUrl.port}". Scans are strictly restricted to standard web ports (80, 443).` 
+    return {
+      allowed: false,
+      error: `Forbidden port "${parsedUrl.port}". Scans are strictly restricted to standard web ports (80, 443).`,
     };
   }
 
-  const hostname = parsedUrl.hostname.toLowerCase();
+  const rawHostname = parsedUrl.hostname.toLowerCase();
+  const hostname = rawHostname.replace(/^\[|\]$/g, '');
 
   // 4. Immediate localhost / special name blocking
   if (
@@ -53,37 +54,47 @@ export async function validateUrlForSSRF(rawUrl: string): Promise<SSRFValidation
     hostname.endsWith('.internal') ||
     hostname === '0.0.0.0'
   ) {
-    return { 
-      allowed: false, 
-      hostname, 
-      error: `Access to local/internal hostname "${hostname}" is prohibited.` 
+    return {
+      allowed: false,
+      hostname,
+      error: `Access to local/internal hostname "${hostname}" is prohibited.`,
     };
   }
 
-  // 5. If hostname is directly an IP literal
+  // 5. If hostname is directly an IP literal (IPv4 or bracketed IPv6)
   const ipType = net.isIP(hostname);
   if (ipType === 4) {
     if (isPrivateIPv4(hostname)) {
-      return { 
-        allowed: false, 
-        resolvedIp: hostname, 
-        hostname, 
-        error: `IP address "${hostname}" belongs to a private or restricted network range.` 
+      return {
+        allowed: false,
+        resolvedIp: hostname,
+        hostname,
+        error: `IP address "${hostname}" belongs to a private or restricted network range.`,
       };
     }
-    return { allowed: true, resolvedIp: hostname, hostname };
+    return {
+      allowed: true,
+      resolvedIp: hostname,
+      resolvedIps: [{ address: hostname, family: 4 }],
+      hostname,
+    };
   }
 
   if (ipType === 6) {
     if (isPrivateIPv6(hostname)) {
-      return { 
-        allowed: false, 
-        resolvedIp: hostname, 
-        hostname, 
-        error: `IPv6 address "${hostname}" belongs to a private or restricted network range.` 
+      return {
+        allowed: false,
+        resolvedIp: hostname,
+        hostname,
+        error: `IPv6 address "${hostname}" belongs to a private or restricted network range.`,
       };
     }
-    return { allowed: true, resolvedIp: hostname, hostname };
+    return {
+      allowed: true,
+      resolvedIp: hostname,
+      resolvedIps: [{ address: hostname, family: 6 }],
+      hostname,
+    };
   }
 
   // 6. DNS Resolution with Anti-DNS-Rebinding validation
@@ -94,6 +105,8 @@ export async function validateUrlForSSRF(rawUrl: string): Promise<SSRFValidation
       return { allowed: false, hostname, error: `Could not resolve hostname "${hostname}".` };
     }
 
+    const verifiedIps: Array<{ address: string; family: 4 | 6 }> = [];
+
     // Verify EVERY resolved IP. If any resolved IP is private/internal, reject the request!
     for (const record of addresses) {
       const { address, family } = record;
@@ -103,7 +116,7 @@ export async function validateUrlForSSRF(rawUrl: string): Promise<SSRFValidation
           allowed: false,
           resolvedIp: address,
           hostname,
-          error: `Domain "${hostname}" resolved to restricted internal IP ${address}. Request blocked.`
+          error: `Domain "${hostname}" resolved to restricted internal IP ${address}. Request blocked.`,
         };
       }
 
@@ -112,18 +125,25 @@ export async function validateUrlForSSRF(rawUrl: string): Promise<SSRFValidation
           allowed: false,
           resolvedIp: address,
           hostname,
-          error: `Domain "${hostname}" resolved to restricted IPv6 address ${address}. Request blocked.`
+          error: `Domain "${hostname}" resolved to restricted IPv6 address ${address}. Request blocked.`,
         };
+      }
+
+      if (family === 4 || family === 6) {
+        verifiedIps.push({ address, family });
       }
     }
 
-    // Return first resolved public IP for socket pinning
-    return { 
-      allowed: true, 
-      resolvedIp: addresses[0].address, 
-      hostname 
-    };
+    if (verifiedIps.length === 0) {
+      return { allowed: false, hostname, error: `No valid IP addresses resolved for "${hostname}".` };
+    }
 
+    return {
+      allowed: true,
+      resolvedIp: verifiedIps[0].address,
+      resolvedIps: verifiedIps,
+      hostname,
+    };
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'DNS lookup failed';
     return { allowed: false, hostname, error: `DNS resolution failed: ${message}` };

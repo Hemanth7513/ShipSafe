@@ -153,10 +153,11 @@ export function isPrivateIPv4(ip: string): boolean {
 }
 
 export function isPrivateIPv6(ip: string): boolean {
-  const normalized = ip.toLowerCase().trim();
+  const normalized = ip.replace(/^\[|\]$/g, '').toLowerCase().trim();
 
   if (normalized === '::1' || normalized === '::') return true;
 
+  // IPv4-mapped IPv6 (e.g. ::ffff:127.0.0.1 or hex ::ffff:7f00:1)
   if (normalized.includes('::ffff:')) {
     const rawIpv4 = normalized.split('::ffff:')[1];
     if (isValidIPv4(rawIpv4)) {
@@ -165,11 +166,28 @@ export function isPrivateIPv6(ip: string): boolean {
     return true;
   }
 
+  // IPv4-compatible IPv6 (::127.0.0.1)
+  if (normalized.startsWith('::') && isValidIPv4(normalized.slice(2))) {
+    return isPrivateIPv4(normalized.slice(2));
+  }
+
   // Unique Local Address (ULA) fc00::/7
   if (/^f[cd][0-9a-f]{2}:/i.test(normalized)) return true;
 
   // Link-Local Unicast fe80::/10
   if (/^fe[89ab][0-9a-f]:/i.test(normalized)) return true;
+
+  // Multicast ff00::/8
+  if (/^ff[0-9a-f]{2}:/i.test(normalized)) return true;
+
+  // Documentation 2001:db8::/32
+  if (normalized.startsWith('2001:db8:')) return true;
+
+  // NAT64 64:ff9b::/96 & 64:ff9b:1::/48
+  if (normalized.startsWith('64:ff9b:')) return true;
+
+  // 6to4 2002::/16 (can embed private IPv4 in bits 16..47)
+  if (normalized.startsWith('2002:')) return true;
 
   // Discard prefix 100::/64
   if (normalized.startsWith('100:')) return true;

@@ -190,6 +190,50 @@ function runHeadersTests() {
     'Flags SameSite=None without Secure even on HTTP'
   );
 
+  // 7. Script-Scoped CSP, HSTS Subdomains & Null CORS
+  const scopedCspFindings = analyzeHeadersAndCookies({
+    url: 'https://scoped-csp.com',
+    headers: {
+      'content-security-policy': "default-src 'self'; style-src 'nonce-styleonly'; script-src 'self' 'unsafe-inline' data:; frame-ancestors 'none';",
+      'strict-transport-security': 'max-age=31536000',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'access-control-allow-origin': 'null'
+    }
+  });
+
+  assert(
+    scopedCspFindings.some(f => f.id === 'HDR-WEAK-CSP-UNSAFE-INLINE'),
+    'Flags unsafe-inline in script-src even when style-src has a nonce'
+  );
+  assert(
+    scopedCspFindings.some(f => f.id === 'HDR-WEAK-CSP-DATA-URI'),
+    'Flags data: URI in script-src'
+  );
+  assert(
+    scopedCspFindings.some(f => f.id === 'HDR-HSTS-NO-SUBDOMAINS'),
+    'Flags HSTS missing includeSubDomains'
+  );
+  assert(
+    scopedCspFindings.some(f => f.id === 'CORS-NULL-ORIGIN'),
+    'Flags CORS null origin even without credentials'
+  );
+
+  const sha384CspFindings = analyzeHeadersAndCookies({
+    url: 'https://sha384-app.com',
+    headers: {
+      'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline' 'sha384-abc123'; frame-ancestors 'none';",
+      'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin'
+    }
+  });
+
+  assert(
+    !sha384CspFindings.some(f => f.id === 'HDR-WEAK-CSP-UNSAFE-INLINE'),
+    'Honors sha384- hash in script-src alongside unsafe-inline fallback'
+  );
+
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);
   console.log(`========================================\n`);

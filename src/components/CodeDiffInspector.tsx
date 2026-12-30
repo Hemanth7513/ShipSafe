@@ -1,7 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { toast } from 'sonner';
 import { ShieldAlert, ShieldCheck, Check, Copy, Code2 } from 'lucide-react';
+import { copyToClipboard } from '@/lib/utils/clipboard';
+import MorphIcon from './ui/MorphIcon';
 
 interface CodeSample {
   id: string;
@@ -107,21 +111,41 @@ const headers = [
 ];
 
 export default function CodeDiffInspector() {
-  const [activeTab, setActiveTab] = useState(SAMPLES[0].id);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState(1);
   const [copied, setCopied] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const currentSample = SAMPLES.find((s) => s.id === activeTab) || SAMPLES[0];
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(currentSample.hardenedCode);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+  const currentSample = SAMPLES[activeIndex] || SAMPLES[0];
+
+  const handleSelectTab = (idx: number) => {
+    if (idx === activeIndex) return;
+    setDirection(idx > activeIndex ? 1 : -1);
+    setActiveIndex(idx);
+  };
+
+  const handleCopy = async () => {
+    const ok = await copyToClipboard(currentSample.hardenedCode);
+    if (ok) {
+      setCopied(true);
+      toast.success('Hardened snippet copied');
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(() => setCopied(false), 1800);
+    } else {
+      toast.error('Clipboard access unavailable');
+    }
   };
 
   return (
     <div className="space-y-6 pt-4">
       <div className="text-center space-y-2 max-w-2xl mx-auto">
-        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-neutral-300">
+        <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full liquid-glass-pill text-xs font-mono text-neutral-300">
           <Code2 className="h-3.5 w-3.5 text-white" />
           <span>Vulnerability Analysis &amp; Hardening</span>
         </div>
@@ -129,101 +153,114 @@ export default function CodeDiffInspector() {
           Common AI-Generated Architecture Vulnerabilities
         </h2>
         <p className="text-xs md:text-sm text-neutral-400">
-          Rapid-prototyping tooling frequently optimizes for instantaneous execution over defensive design. Examine side-by-side comparative implementations:
+          Compare insecure rapid-prototype patterns against server-isolated, hardened implementations:
         </p>
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center justify-center gap-2 overflow-x-auto pb-1">
-        {SAMPLES.map((sample) => (
-          <button
-            key={sample.id}
-            type="button"
-            onClick={() => setActiveTab(sample.id)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-mono transition-all flex items-center space-x-2 shrink-0 ${
-              activeTab === sample.id
-                ? 'bg-white text-black font-semibold shadow-md'
-                : 'bg-white/[0.03] text-neutral-400 hover:text-white hover:bg-white/[0.06] border border-white/[0.06]'
-            }`}
-          >
-            <span>{sample.title}</span>
-            <span className={`text-[10px] px-1.5 py-0.5 rounded font-sans ${
-              activeTab === sample.id
-                ? 'bg-black/10 text-black font-medium'
-                : 'bg-white/[0.05] text-neutral-400'
-            }`}>
-              {sample.tag}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Side-by-Side Diff Container */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* Vulnerable Card */}
-        <div className="rounded-2xl border border-red-500/20 bg-[#0B0D11]/90 p-5 space-y-3 shadow-lg relative overflow-hidden">
-          <div className="flex items-center justify-between pb-3 border-b border-red-500/10">
-            <div className="flex items-center space-x-2">
-              <ShieldAlert className="h-4 w-4 text-red-400" />
-              <span className="text-xs font-mono font-bold text-red-400">
-                {currentSample.vulnerableLabel}
-              </span>
-            </div>
-            <span className="text-[10px] font-mono text-red-400/80 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
-              Risk: High / Critical
-            </span>
-          </div>
-
-          <pre className="text-xs font-mono text-neutral-300 bg-[#050608] p-4 rounded-xl border border-white/[0.06] overflow-x-auto leading-relaxed max-h-[300px]">
-            {currentSample.vulnerableCode}
-          </pre>
-
-          <p className="text-xs text-neutral-400 leading-relaxed bg-red-500/[0.04] p-3 rounded-xl border border-red-500/10">
-            <span className="text-red-300 font-semibold">Vulnerability Vector: </span>
-            {currentSample.vulnerableExplanation}
-          </p>
-        </div>
-
-        {/* Hardened Card */}
-        <div className="rounded-2xl border border-emerald-500/20 bg-[#0B0D11]/90 p-5 space-y-3 shadow-lg relative overflow-hidden">
-          <div className="flex items-center justify-between pb-3 border-b border-emerald-500/10">
-            <div className="flex items-center space-x-2">
-              <ShieldCheck className="h-4 w-4 text-emerald-400" />
-              <span className="text-xs font-mono font-bold text-emerald-400">
-                {currentSample.hardenedLabel}
-              </span>
-            </div>
-
-            <button
+      <div className="flex flex-wrap items-center justify-center gap-2 pb-1">
+        {SAMPLES.map((sample, idx) => {
+          const isActive = idx === activeIndex;
+          return (
+            <motion.button
+              key={sample.id}
               type="button"
-              onClick={handleCopy}
-              className="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-white/[0.06] hover:bg-white/[0.12] text-xs font-mono text-neutral-200 transition-all border border-white/10"
-              title="Copy hardened implementation"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => handleSelectTab(idx)}
+              className={`px-3.5 py-2 rounded-xl text-xs font-mono transition-colors flex items-center space-x-2 shrink-0 cursor-pointer ${
+                isActive
+                  ? 'bg-white text-black font-semibold shadow-md'
+                  : 'liquid-glass-well text-neutral-400 hover:text-white hover:border-white/20'
+              }`}
             >
-              {copied ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-400" />
-                  <span className="text-emerald-400 text-[11px]">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3 text-neutral-400" />
-                  <span className="text-[11px]">Copy Pattern</span>
-                </>
-              )}
-            </button>
+              <span>{sample.title}</span>
+              <span className={`text-[10px] px-1.5 py-0.5 rounded font-sans ${
+                isActive ? 'bg-black/10 text-black font-medium' : 'bg-white/[0.05] text-neutral-400'
+              }`}>
+                {sample.tag}
+              </span>
+            </motion.button>
+          );
+        })}
+      </div>
+
+      {/* Directional Slide Side-by-Side Diff */}
+      <AnimatePresence mode="wait" custom={direction}>
+        <motion.div
+          key={currentSample.id}
+          custom={direction}
+          initial={{ opacity: 0, x: direction * 24 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: direction * -24 }}
+          transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+          className="grid grid-cols-1 lg:grid-cols-2 gap-4"
+        >
+          {/* Vulnerable Card */}
+          <div className="rounded-2xl liquid-glass border-red-500/20 p-5 space-y-3 relative overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-red-500/15">
+              <div className="flex items-center space-x-2">
+                <ShieldAlert className="h-4 w-4 text-red-400" />
+                <span className="text-xs font-mono font-bold text-red-400">
+                  {currentSample.vulnerableLabel}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono text-red-400/90 bg-red-500/10 px-2 py-0.5 rounded border border-red-500/20">
+                Risk: High / Critical
+              </span>
+            </div>
+
+            <pre className="text-xs font-mono text-neutral-300 liquid-glass-well p-4 rounded-xl overflow-x-auto leading-relaxed max-h-[300px]">
+              {currentSample.vulnerableCode}
+            </pre>
+
+            <p className="text-xs text-neutral-400 leading-relaxed bg-red-500/[0.05] p-3 rounded-xl border border-red-500/15">
+              <span className="text-red-300 font-semibold">Vulnerability Vector: </span>
+              {currentSample.vulnerableExplanation}
+            </p>
           </div>
 
-          <pre className="text-xs font-mono text-neutral-200 bg-[#050608] p-4 rounded-xl border border-white/[0.06] overflow-x-auto leading-relaxed max-h-[300px]">
-            {currentSample.hardenedCode}
-          </pre>
+          {/* Hardened Card */}
+          <div className="rounded-2xl liquid-glass border-emerald-500/20 p-5 space-y-3 relative overflow-hidden">
+            <div className="flex items-center justify-between pb-3 border-b border-emerald-500/15">
+              <div className="flex items-center space-x-2">
+                <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                <span className="text-xs font-mono font-bold text-emerald-400">
+                  {currentSample.hardenedLabel}
+                </span>
+              </div>
 
-          <p className="text-xs text-neutral-400 leading-relaxed bg-emerald-500/[0.04] p-3 rounded-xl border border-emerald-500/10">
-            <span className="text-emerald-300 font-semibold">Hardening Pattern: </span>
-            {currentSample.hardenedExplanation}
-          </p>
-        </div>
-      </div>
+              <motion.button
+                type="button"
+                layout
+                whileTap={{ scale: 0.96 }}
+                onClick={handleCopy}
+                className="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg liquid-glass-well hover:border-white/25 text-xs font-mono text-neutral-200 transition-colors cursor-pointer"
+                title="Copy hardened implementation"
+              >
+                <MorphIcon iconKey={copied ? 'check' : 'copy'}>
+                  {copied ? (
+                    <Check className="h-3 w-3 text-emerald-400" />
+                  ) : (
+                    <Copy className="h-3 w-3 text-neutral-400" />
+                  )}
+                </MorphIcon>
+                <span className={copied ? 'text-emerald-400 text-[11px]' : 'text-[11px]'}>
+                  {copied ? 'Copied' : 'Copy Pattern'}
+                </span>
+              </motion.button>
+            </div>
+
+            <pre className="text-xs font-mono text-neutral-200 liquid-glass-well p-4 rounded-xl overflow-x-auto leading-relaxed max-h-[300px]">
+              {currentSample.hardenedCode}
+            </pre>
+
+            <p className="text-xs text-neutral-400 leading-relaxed bg-emerald-500/[0.05] p-3 rounded-xl border border-emerald-500/15">
+              <span className="text-emerald-300 font-semibold">Hardening Pattern: </span>
+              {currentSample.hardenedExplanation}
+            </p>
+          </div>
+        </motion.div>
+      </AnimatePresence>
     </div>
   );
 }

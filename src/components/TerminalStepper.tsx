@@ -5,6 +5,7 @@ import { motion } from 'framer-motion';
 import { CheckCircle2, Loader2, X } from 'lucide-react';
 import { ScanProgressEvent, ScanProgressStepId } from '@/lib/types/scan';
 import BorderBeam from './ui/BorderBeam';
+import MorphIcon from './ui/MorphIcon';
 
 interface TerminalStepperProps {
   targetUrl: string;
@@ -46,7 +47,7 @@ export default function TerminalStepper({ targetUrl, progress, onCancel }: Termi
 
   return (
     <div className="w-full max-w-3xl mx-auto my-8" aria-live="polite">
-      <div className="relative rounded-2xl border border-white/10 bg-[#090A0D]/90 backdrop-blur-2xl overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+      <div className="relative rounded-2xl liquid-glass overflow-hidden">
         <BorderBeam color="rgba(52, 211, 153, 0.75)" durationSec={3.6} />
 
         {/* Terminal Title Bar */}
@@ -69,14 +70,15 @@ export default function TerminalStepper({ targetUrl, progress, onCancel }: Termi
               <span className="truncate">{targetUrl}</span>
             </span>
             {onCancel && (
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={onCancel}
-                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer"
+                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg liquid-glass-well hover:border-white/20 text-[11px] font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer"
               >
                 <X className="h-3 w-3" />
                 <span>Cancel</span>
-              </button>
+              </motion.button>
             )}
           </div>
         </div>
@@ -99,11 +101,13 @@ export default function TerminalStepper({ targetUrl, progress, onCancel }: Termi
               >
                 <span className="text-neutral-600 select-none">0{idx + 1}.</span>
 
-                {isCompleted ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
-                ) : isCurrent ? (
-                  <Loader2 className="h-4 w-4 text-emerald-400 animate-spin shrink-0 mt-0.5" />
-                ) : null}
+                <MorphIcon iconKey={isCompleted ? 'done' : 'spin'} className="mt-0.5 shrink-0">
+                  {isCompleted ? (
+                    <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                  ) : (
+                    <Loader2 className="h-4 w-4 text-emerald-400 animate-spin" />
+                  )}
+                </MorphIcon>
 
                 <span className={isCompleted ? 'text-neutral-400' : 'text-white font-medium'}>
                   {message}
@@ -114,7 +118,7 @@ export default function TerminalStepper({ targetUrl, progress, onCancel }: Termi
         </div>
 
         {/* Progress Bar */}
-        <div className="relative z-10 h-[2px] w-full bg-neutral-900 overflow-hidden">
+        <div className="relative z-10 h-[2px] w-full bg-white/[0.06] overflow-hidden">
           <motion.div
             className="h-full bg-emerald-400"
             initial={{ width: '8%' }}

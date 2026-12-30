@@ -33,6 +33,10 @@ async function runSSRFTests() {
   assert(isPrivateIPv6('::ffff:169.254.169.254'), 'Blocks ::ffff:169.254.169.254 (IPv4-mapped Metadata)');
   assert(isPrivateIPv6('fe80::1'), 'Blocks fe80::1 (Link-local IPv6)');
   assert(isPrivateIPv6('fc00::1'), 'Blocks fc00::1 (Unique Local IPv6)');
+  assert(isPrivateIPv6('ff02::1'), 'Blocks ff02::1 (Multicast IPv6)');
+  assert(isPrivateIPv6('2001:db8::1'), 'Blocks 2001:db8::1 (Documentation IPv6)');
+  assert(isPrivateIPv6('2002:7f00:1::'), 'Blocks 2002:7f00:1:: (6to4 IPv6)');
+  assert(isPrivateIPv6('[::ffff:127.0.0.1]'), 'Blocks bracketed IPv4-mapped IPv6');
 
   // 3. Full URL Validation Tests
   const blockedUrls = [
@@ -42,6 +46,7 @@ async function runSSRFTests() {
     { url: 'http://169.254.169.254', reason: 'AWS metadata IP literal' },
     { url: 'http://10.0.0.1', reason: 'Private network literal' },
     { url: 'http://[::1]', reason: 'IPv6 loopback URL' },
+    { url: 'http://[::ffff:127.0.0.1]', reason: 'Bracketed IPv4-mapped loopback URL' },
     { url: 'http://admin:secret@example.com', reason: 'Embedded credentials' },
     { url: 'ftp://example.com', reason: 'Non-HTTP protocol' },
     { url: 'http://example.com:22', reason: 'Disallowed SSH port 22' },

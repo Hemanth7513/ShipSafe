@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Inter, JetBrains_Mono } from "next/font/google";
+import { Toaster } from "sonner";
 import MotionProvider from "@/components/MotionProvider";
+import CommandMenu from "@/components/ui/CommandMenu";
 import "./globals.css";
 
 const inter = Inter({
@@ -31,7 +33,18 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased selection:bg-white selection:text-black`}
       >
-        <MotionProvider>{children}</MotionProvider>
+        <MotionProvider>
+          {children}
+          <CommandMenu />
+          <Toaster
+            theme="dark"
+            position="bottom-right"
+            toastOptions={{
+              className:
+                'liquid-glass !rounded-2xl !border !border-white/15 !text-neutral-100 !font-mono !text-xs',
+            }}
+          />
+        </MotionProvider>
       </body>
     </html>
   );

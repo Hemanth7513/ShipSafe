@@ -111,7 +111,11 @@ Provide web server rules (for Vercel, Netlify, or Nginx) to permanently block ac
   }
 
   // 3. Exposed Swagger / OpenAPI JSON check
-  if (checkedPath.endsWith('/swagger.json') || checkedPath.endsWith('/api-docs')) {
+  if (
+    checkedPath.endsWith('/swagger.json') ||
+    checkedPath.endsWith('/openapi.json') ||
+    checkedPath.endsWith('/api-docs')
+  ) {
     if (verifySwaggerSignature(body, contentType)) {
       return {
         id: 'ARTIFACT-EXPOSED-SWAGGER-DOCS',

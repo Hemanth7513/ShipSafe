@@ -44,7 +44,7 @@ export default function VulnerabilitiesPage() {
 
         <CodeDiffInspector />
 
-        <SpotlightCard className="rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-8 text-center space-y-4 max-w-2xl mx-auto transition-colors shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]">
+        <SpotlightCard className="rounded-3xl liquid-glass hover:border-white/25 p-8 text-center space-y-4 max-w-2xl mx-auto transition-colors">
           <h3 className="text-lg font-bold text-white tracking-tight">
             Audit Your Web Application
           </h3>

@@ -2,9 +2,16 @@ import { NextRequest, NextResponse } from 'next/server';
 import { runPassiveAudit } from '@/lib/scanner/orchestrator';
 import { analyzeHeadersAndCookies } from '@/lib/scanner/analyzers/headers';
 import { calculateScoreAndGrade } from '@/lib/scanner/scoring/engine';
-import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
+import {
+  acquireScanSlot,
+  checkRateLimit,
+  getClientIp,
+  releaseScanSlot,
+} from '@/lib/security/rate-limit';
 import { validateScanRequest } from '@/lib/security/validate';
 import { Finding, ScanProgressEvent, ScanResult } from '@/lib/types/scan';
+
+const MAX_REQUEST_BODY_BYTES = 16 * 1024;
 
 function getDemoTargetScanResult(): ScanResult {
   const demoFindings: Finding[] = [
@@ -119,12 +126,14 @@ function getSelfScanResult(): ScanResult {
   const headerFindings = analyzeHeadersAndCookies({
     url: 'https://shipsafe.dev',
     headers: {
-      'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
+      'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none';",
       'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
       'x-frame-options': 'DENY',
       'x-content-type-options': 'nosniff',
       'referrer-policy': 'strict-origin-when-cross-origin',
       'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+      'cross-origin-opener-policy': 'same-origin',
+      'cross-origin-resource-policy': 'same-origin',
     },
   });
 
@@ -266,17 +275,46 @@ function emitStaticScanProgress(emit: (event: string, data: unknown) => void, re
 }
 
 export async function POST(req: NextRequest) {
+  let acquiredIp: string | null = null;
+
   try {
-    const body = await req.json();
-    const { url, isDemo, confirmedOwnership, stream } = body;
+    const contentLengthHeader = req.headers.get('content-length');
+    if (contentLengthHeader) {
+      const len = parseInt(contentLengthHeader, 10);
+      if (Number.isFinite(len) && len > MAX_REQUEST_BODY_BYTES) {
+        return NextResponse.json({ error: 'Request payload too large.' }, { status: 413 });
+      }
+    }
+
+    const rawText = await req.text();
+    if (Buffer.byteLength(rawText, 'utf8') > MAX_REQUEST_BODY_BYTES) {
+      return NextResponse.json({ error: 'Request payload too large.' }, { status: 413 });
+    }
+
+    let body: unknown;
+    try {
+      body = rawText ? JSON.parse(rawText) : {};
+    } catch {
+      return NextResponse.json({ error: 'Malformed JSON request body.' }, { status: 400 });
+    }
+
+    if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+      return NextResponse.json({ error: 'Request body must be a JSON object.' }, { status: 400 });
+    }
+
+    const { url, isDemo, confirmedOwnership, stream } = body as Record<string, unknown>;
     const wantsStream = Boolean(stream);
 
-    const lowerUrl = (url || '').toLowerCase().trim();
+    const lowerUrl = (typeof url === 'string' ? url : '').toLowerCase().trim();
 
     // Safely parse host to prevent substring false-positives
     let targetHost = '';
     try {
-      const parsed = new URL(lowerUrl.startsWith('http://') || lowerUrl.startsWith('https://') ? lowerUrl : `https://${lowerUrl}`);
+      const parsed = new URL(
+        lowerUrl.startsWith('http://') || lowerUrl.startsWith('https://')
+          ? lowerUrl
+          : `https://${lowerUrl}`
+      );
       targetHost = parsed.hostname;
     } catch {
       targetHost = lowerUrl;
@@ -325,37 +363,51 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 4. Enforce Rate Limiting using robust client IP extraction
+    // 4. Enforce Rate Limiting & Per-IP Concurrency Cap
     const clientIp = getClientIp(req);
     const rateLimit = checkRateLimit(clientIp);
     if (!rateLimit.allowed) {
       return NextResponse.json(
-        { 
-          error: `Scan rate limit exceeded (10 scans/hour). Please retry in ${rateLimit.resetInSeconds} seconds.` 
+        {
+          error: `Scan rate limit exceeded (10 scans/hour). Please retry in ${rateLimit.resetInSeconds} seconds.`,
         },
-        { 
+        {
           status: 429,
           headers: {
             'Retry-After': String(rateLimit.resetInSeconds),
-            'X-RateLimit-Remaining': '0'
-          }
+            'X-RateLimit-Remaining': '0',
+          },
         }
       );
     }
+
+    if (!acquireScanSlot(clientIp)) {
+      return NextResponse.json(
+        { error: 'Too many concurrent scans from this IP. Please wait for an active scan to finish.' },
+        { status: 429 }
+      );
+    }
+    acquiredIp = clientIp;
 
     const normalizedUrl = validation.normalizedUrl;
 
     // 5. Run full passive audit via master orchestrator (streaming or JSON)
     if (wantsStream) {
+      const slotIp = acquiredIp;
+      acquiredIp = null; // Ownership transferred to SSE stream finally block
       return createSseResponse(async (emit, signal) => {
-        const result = await runPassiveAudit(normalizedUrl, {
-          perRequestTimeoutMs: 5000,
-          maxScripts: 15,
-          maxTotalBytes: 5 * 1024 * 1024,
-          signal,
-          onProgress: (ev) => emit('progress', ev),
-        });
-        emit('result', result);
+        try {
+          const result = await runPassiveAudit(normalizedUrl, {
+            perRequestTimeoutMs: 5000,
+            maxScripts: 15,
+            maxTotalBytes: 5 * 1024 * 1024,
+            signal,
+            onProgress: (ev) => emit('progress', ev),
+          });
+          emit('result', result);
+        } finally {
+          releaseScanSlot(slotIp);
+        }
       }, req.signal);
     }
 
@@ -367,9 +419,19 @@ export async function POST(req: NextRequest) {
     });
 
     return NextResponse.json(result);
-
   } catch (err: unknown) {
-    const message = err instanceof Error ? err.message : 'Scan execution failed.';
+    const rawMsg = err instanceof Error ? err.message : '';
+    const isSafeUserError =
+      rawMsg.startsWith('SSRF Guard blocked') ||
+      rawMsg.startsWith('Request timed out') ||
+      rawMsg.startsWith('Response ') ||
+      rawMsg.startsWith('Exceeded maximum redirect') ||
+      rawMsg.startsWith('Target blocked');
+    const message = isSafeUserError ? rawMsg : 'Scan execution failed.';
     return NextResponse.json({ error: message }, { status: 500 });
+  } finally {
+    if (acquiredIp) {
+      releaseScanSlot(acquiredIp);
+    }
   }
 }

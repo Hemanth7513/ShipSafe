@@ -44,7 +44,7 @@ Help me secure this by:
     severity: 'critical',
     deduction: 40,
     owaspMapping: 'OWASP A02:2021 - Cryptographic Failures',
-    pattern: /sk-(?:admin|svcacct)?[A-Za-z0-9_-]{40,90}/,
+    pattern: /sk-(?!proj-|ant-)(?:admin|svcacct)?[A-Za-z0-9_-]{40,90}/,
     minEntropy: 3.8,
     impact: 'Exposes administrative or service-level access to your OpenAI models and fine-tuned deployments.',
     remediationSummary: 'Immediately revoke this key in the OpenAI dashboard and move all model calls to backend-only handlers.',

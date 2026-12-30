@@ -1,4 +1,5 @@
 import { calculateScoreAndGrade, generateMarkdownReport } from '../src/lib/scanner/scoring/engine';
+import { getSiteSpecificGuidance } from '../src/lib/scanner/remediation/framework-prompts';
 import { Finding, ScanResult } from '../src/lib/types/scan';
 
 function runScoringTests() {
@@ -86,6 +87,35 @@ function runScoringTests() {
     findings: [mockMedium],
   });
   assert(viteReport.includes('vite.config') || viteReport.includes('Vite'), 'Markdown export tailors remediation prompt to detected framework');
+
+  const hstsPrompt = getSiteSpecificGuidance({
+    id: 'HDR-MISSING-HSTS',
+    category: 'headers',
+    severity: 'medium',
+    deduction: 12,
+    title: 'Missing HSTS',
+    impact: '',
+    remediationSummary: '',
+    fixPrompt: ''
+  }, 'Next.js');
+  const cspPrompt = getSiteSpecificGuidance(mockMedium, 'Next.js');
+  const bannerPrompt = getSiteSpecificGuidance({
+    id: 'HDR-VERBOSE-SERVER-BANNER',
+    category: 'headers',
+    severity: 'low',
+    deduction: 5,
+    title: 'Verbose Server Banner',
+    impact: '',
+    remediationSummary: '',
+    fixPrompt: '',
+    maskedEvidence: 'nginx/1.24.0'
+  }, 'Next.js');
+
+  assert(hstsPrompt !== cspPrompt, 'Distinct header findings produce distinct tailored prompts');
+  assert(
+    bannerPrompt.includes('server_tokens off') && bannerPrompt.includes('nginx/1.24.0'),
+    'Server banner prompt gives proxy guidance and includes observed evidence'
+  );
 
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);

@@ -117,7 +117,7 @@ export default function ScoringSimulator() {
   };
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+    <div className="rounded-3xl liquid-glass p-6 md:p-8 space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="inline-flex items-center space-x-2 text-[11px] font-mono text-neutral-400">
