@@ -100,7 +100,7 @@ const headers = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
   { key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains; preload' },
-  { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self' 'unsafe-eval'; frame-ancestors 'none';" },
+  { key: 'Content-Security-Policy', value: "default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none';" },
 ];`,
     hardenedExplanation: 'Enforces anti-clickjacking, strict HTTPS preload, MIME conformance, and origin restrictions at the HTTP transport boundary.',
   },
@@ -147,7 +147,7 @@ export default function CodeDiffInspector() {
             }`}
           >
             <span>{sample.title}</span>
-            <span className={`text-[10px] px-1.5 py-0.2 rounded font-sans ${
+            <span className={`text-[10px] px-1.5 py-0.5 rounded font-sans ${
               activeTab === sample.id
                 ? 'bg-black/10 text-black font-medium'
                 : 'bg-white/[0.05] text-neutral-400'

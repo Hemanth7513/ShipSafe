@@ -32,7 +32,7 @@ function getSetCookieHeaders(
 }
 
 /**
- * Analyzes HTTP response headers and cookies against OWASP Top 10 A05 & ASVS V14.
+ * Analyzes HTTP response headers and cookies against OWASP Top 10 (2021) & OWASP ASVS v4.0.
  */
 export function analyzeHeadersAndCookies(input: HeaderAnalysisInput): Finding[] {
   const { url, headers } = input;
@@ -46,10 +46,10 @@ export function analyzeHeadersAndCookies(input: HeaderAnalysisInput): Finding[] 
   const referrerPolicy = getHeaderValue(headers, 'referrer-policy');
   const xPoweredBy = getHeaderValue(headers, 'x-powered-by');
   const serverHeader = getHeaderValue(headers, 'server');
-  const corsOrigin = getHeaderValue(headers, 'access-control-allow-origin');
-  const corsCredentials = getHeaderValue(headers, 'access-control-allow-credentials');
+  const corsOrigin = getHeaderValue(headers, 'access-control-allow-origin')?.trim();
+  const corsCredentials = getHeaderValue(headers, 'access-control-allow-credentials')?.trim();
 
-  // 1. Content-Security-Policy (CSP)
+  // 1. Content-Security-Policy (CSP) — OWASP A05:2021 / ASVS V14.4.3
   if (!csp) {
     findings.push({
       id: 'HDR-MISSING-CSP',
@@ -57,19 +57,23 @@ export function analyzeHeadersAndCookies(input: HeaderAnalysisInput): Finding[] 
       severity: 'medium',
       deduction: 12,
       title: 'Missing Content-Security-Policy (CSP)',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.3)',
       impact: 'Without a Content-Security-Policy, the browser cannot restrict script execution origins, leaving the application vulnerable to Cross-Site Scripting (XSS) and malicious data injection.',
-      remediationSummary: 'Add a Content-Security-Policy header in your web server or framework config restricting script, style, and iframe sources.',
-      fixPrompt: `Add a robust Content-Security-Policy header to my Next.js (next.config.js) configuration.
-The policy should allow self-hosted scripts, styles, and images, permit Google Fonts, and restrict iframe framing to self.`
+      remediationSummary: "Add a Content-Security-Policy header restricting script-src (without unsafe-inline or unsafe-eval), object-src 'none', base-uri 'self', and frame-ancestors 'none'.",
+      fixPrompt: `Add an OWASP-compliant Content-Security-Policy header to my Next.js (next.config.mjs) configuration.
+Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsafe-eval'), object-src 'none', base-uri 'self', and frame-ancestors 'none'.`
     });
   } else {
-    // Specifically inspect script execution directives (script-src or default-src)
-    const scriptDirectiveMatch = csp.match(/(?:script-src|default-src)\s+([^;]+)/i);
-    const scriptDirective = scriptDirectiveMatch ? scriptDirectiveMatch[1] : csp;
+    const scriptSrcMatch = csp.match(/(?:^|;)\s*script-src\s+([^;]+)/i);
+    const defaultSrcMatch = csp.match(/(?:^|;)\s*default-src\s+([^;]+)/i);
+    const effectiveScriptDirective = scriptSrcMatch
+      ? scriptSrcMatch[1]
+      : defaultSrcMatch
+      ? defaultSrcMatch[1]
+      : csp;
 
     if (
-      scriptDirective.includes("'unsafe-inline'") &&
+      effectiveScriptDirective.includes("'unsafe-inline'") &&
       !csp.includes('nonce-') &&
       !csp.includes('sha256-')
     ) {
@@ -79,16 +83,46 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
         severity: 'low',
         deduction: 5,
         title: 'Weak Content-Security-Policy (unsafe-inline in script-src)',
-        owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+        owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.3)',
         impact: "Using 'unsafe-inline' in script-src without cryptographic nonces or hashes allows inline script injection, reducing CSP defense effectiveness against XSS.",
         remediationSummary: 'Migrate to strict nonce-based CSP or remove unsafe-inline from script-src directives.',
-        maskedEvidence: csp.slice(0, 80) + '...',
+        maskedEvidence: csp.slice(0, 100) + (csp.length > 100 ? '...' : ''),
         fixPrompt: `My CSP uses 'unsafe-inline' in script-src. Show me how to configure a nonce-based Content-Security-Policy in Next.js App Router middleware to eliminate 'unsafe-inline'.`
+      });
+    }
+
+    if (effectiveScriptDirective.includes("'unsafe-eval'")) {
+      findings.push({
+        id: 'HDR-WEAK-CSP-UNSAFE-EVAL',
+        category: 'headers',
+        severity: 'low',
+        deduction: 5,
+        title: "Weak Content-Security-Policy ('unsafe-eval' in script-src)",
+        owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.3)',
+        impact: "Allowing 'unsafe-eval' permits dynamic string-to-code execution (eval, new Function), expanding XSS gadget surfaces.",
+        remediationSummary: "Remove 'unsafe-eval' from production Content-Security-Policy script-src directives.",
+        maskedEvidence: csp.slice(0, 100) + (csp.length > 100 ? '...' : ''),
+        fixPrompt: `My production Content-Security-Policy includes 'unsafe-eval' in script-src. Show me how to remove 'unsafe-eval' in production while keeping development tooling working if needed.`
+      });
+    }
+
+    if (/(?:^|\s)\*(?:\s|$)/.test(effectiveScriptDirective)) {
+      findings.push({
+        id: 'HDR-WEAK-CSP-WILDCARD',
+        category: 'headers',
+        severity: 'medium',
+        deduction: 10,
+        title: 'Weak Content-Security-Policy (Wildcard * in script-src)',
+        owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.3)',
+        impact: 'A wildcard (*) in script-src allows scripts to be loaded from any external origin, negating CSP script origin restrictions.',
+        remediationSummary: "Replace wildcard * in script-src with 'self' and explicit trusted script origins.",
+        maskedEvidence: csp.slice(0, 100) + (csp.length > 100 ? '...' : ''),
+        fixPrompt: `My Content-Security-Policy uses a wildcard (*) in script-src. Replace it with 'self' and explicit trusted origins.`
       });
     }
   }
 
-  // 2. Strict-Transport-Security (HSTS) - Only for HTTPS
+  // 2. Strict-Transport-Security (HSTS) — OWASP A02:2021 / ASVS V14.4.5
   if (isHttps) {
     if (!hsts) {
       findings.push({
@@ -97,65 +131,63 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
         severity: 'medium',
         deduction: 12,
         title: 'Missing Strict-Transport-Security (HSTS)',
-        owaspMapping: 'OWASP A02:2021 - Cryptographic Failures',
+        owaspMapping: 'OWASP A02:2021 - Cryptographic Failures (ASVS V14.4.5)',
         impact: 'Without HSTS, users are vulnerable to SSL-stripping and man-in-the-middle downgrade attacks when visiting via http:// before redirection.',
         remediationSummary: 'Set Strict-Transport-Security: max-age=63072000; includeSubDomains; preload.',
-        fixPrompt: `Configure Strict-Transport-Security in my Next.js headers with a 2-year max-age, includeSubDomains, and preload flags.`
+        fixPrompt: `Configure Strict-Transport-Security in my Next.js headers with max-age=63072000; includeSubDomains; preload.`
       });
     } else {
       const maxAgeMatch = hsts.match(/max-age=(\d+)/i);
-      if (maxAgeMatch) {
-        const maxAge = parseInt(maxAgeMatch[1], 10);
-        if (maxAge < 10368000) {
-          findings.push({
-            id: 'HDR-SHORT-HSTS',
-            category: 'headers',
-            severity: 'low',
-            deduction: 5,
-            title: 'HSTS Duration is Too Short (< 120 days)',
-            owaspMapping: 'OWASP A02:2021 - Cryptographic Failures',
-            impact: 'HSTS with short duration does not provide persistent long-term protection against network downgrade attacks.',
-            remediationSummary: 'Increase max-age to at least 31536000 (1 year) or 63072000 (2 years).',
-            maskedEvidence: hsts,
-            fixPrompt: `Update my Strict-Transport-Security header in Next.js to max-age=63072000; includeSubDomains; preload.`
-          });
-        }
+      const maxAge = maxAgeMatch ? parseInt(maxAgeMatch[1], 10) : 0;
+      if (!maxAgeMatch || maxAge < 31536000) {
+        findings.push({
+          id: 'HDR-SHORT-HSTS',
+          category: 'headers',
+          severity: 'low',
+          deduction: 5,
+          title: 'HSTS Duration Below Recommended Minimum (< 1 year)',
+          owaspMapping: 'OWASP A02:2021 - Cryptographic Failures (ASVS V14.4.5)',
+          impact: 'HSTS with a missing or short max-age (< 31536000s / 1 year) does not provide persistent protection against protocol downgrade attacks.',
+          remediationSummary: 'Increase max-age to at least 31536000 (1 year) or 63072000 (2 years) with includeSubDomains.',
+          maskedEvidence: hsts,
+          fixPrompt: `Update my Strict-Transport-Security header to max-age=63072000; includeSubDomains; preload.`
+        });
       }
     }
   }
 
-  // 3. X-Frame-Options (Clickjacking Protection)
-  const hasCspFrameAncestors = csp && /frame-ancestors/i.test(csp);
+  // 3. Anti-Clickjacking (X-Frame-Options or CSP frame-ancestors) — OWASP A05:2021 / ASVS V14.4.7
+  const hasCspFrameAncestors = Boolean(csp && /frame-ancestors/i.test(csp));
   if (!xfo && !hasCspFrameAncestors) {
     findings.push({
       id: 'HDR-MISSING-FRAME-OPTIONS',
       category: 'headers',
       severity: 'medium',
       deduction: 10,
-      title: 'Missing Anti-Clickjacking Protection (X-Frame-Options)',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      title: 'Missing Anti-Clickjacking Protection (X-Frame-Options / frame-ancestors)',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.7)',
       impact: 'Allows third-party websites to frame this app in an invisible iframe, enabling Clickjacking attacks where users are tricked into clicking sensitive buttons.',
-      remediationSummary: "Add X-Frame-Options: DENY (or SAMEORIGIN), or frame-ancestors 'self' in CSP.",
-      fixPrompt: `Add X-Frame-Options: DENY to my server response headers in Next.js next.config.js.`
+      remediationSummary: "Add X-Frame-Options: DENY and Content-Security-Policy frame-ancestors 'none' (or 'self' if framing is required).",
+      fixPrompt: `Add X-Frame-Options: DENY and CSP frame-ancestors 'none' to my server response headers.`
     });
   }
 
-  // 4. X-Content-Type-Options (MIME Sniffing)
-  if (!xcto || xcto.toLowerCase() !== 'nosniff') {
+  // 4. X-Content-Type-Options — OWASP A05:2021 / ASVS V14.4.4
+  if (!xcto || xcto.trim().toLowerCase() !== 'nosniff') {
     findings.push({
       id: 'HDR-MISSING-CONTENT-TYPE-OPTIONS',
       category: 'headers',
       severity: 'low',
       deduction: 5,
       title: 'Missing X-Content-Type-Options: nosniff',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
-      impact: 'Without nosniff, older browsers may attempt to MIME-sniff non-executable file types into executable scripts, enabling drive-by code execution.',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.4)',
+      impact: 'Without nosniff, browsers may attempt to MIME-sniff non-executable file types into executable scripts, enabling drive-by code execution.',
       remediationSummary: 'Add X-Content-Type-Options: nosniff header.',
-      fixPrompt: `Configure X-Content-Type-Options: nosniff on all routes in my Next.js configuration.`
+      fixPrompt: `Configure X-Content-Type-Options: nosniff on all routes in my application.`
     });
   }
 
-  // 5. Referrer-Policy
+  // 5. Referrer-Policy — OWASP A05:2021 / ASVS V14.4.6
   if (!referrerPolicy) {
     findings.push({
       id: 'HDR-MISSING-REFERRER-POLICY',
@@ -163,27 +195,30 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
       severity: 'low',
       deduction: 5,
       title: 'Missing Referrer-Policy Header',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.6)',
       impact: 'Full URLs including sensitive query parameters or internal IDs may be leaked to third-party domains when navigating outbound links.',
-      remediationSummary: 'Add Referrer-Policy: strict-origin-when-cross-origin.',
-      fixPrompt: `Add Referrer-Policy: strict-origin-when-cross-origin to my Next.js security headers.`
+      remediationSummary: 'Add Referrer-Policy: strict-origin-when-cross-origin (or no-referrer).',
+      fixPrompt: `Add Referrer-Policy: strict-origin-when-cross-origin to my HTTP response headers.`
     });
-  } else if (referrerPolicy.toLowerCase().includes('unsafe-url')) {
-    findings.push({
-      id: 'HDR-UNSAFE-REFERRER-POLICY',
-      category: 'headers',
-      severity: 'low',
-      deduction: 5,
-      title: 'Insecure Referrer-Policy: unsafe-url',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
-      impact: 'Using unsafe-url leaks complete URLs (including sensitive paths and tokens) to third-party endpoints.',
-      remediationSummary: 'Change Referrer-Policy to strict-origin-when-cross-origin or no-referrer.',
-      maskedEvidence: referrerPolicy,
-      fixPrompt: `Change my Referrer-Policy header to strict-origin-when-cross-origin.`
-    });
+  } else {
+    const lowerRef = referrerPolicy.toLowerCase();
+    if (lowerRef.includes('unsafe-url') || lowerRef.includes('no-referrer-when-downgrade')) {
+      findings.push({
+        id: 'HDR-UNSAFE-REFERRER-POLICY',
+        category: 'headers',
+        severity: 'low',
+        deduction: 5,
+        title: `Insecure Referrer-Policy: ${referrerPolicy.trim()}`,
+        owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.6)',
+        impact: 'Permissive Referrer-Policy values leak full paths and query parameters (such as tokens or IDs) to external third-party origins.',
+        remediationSummary: 'Change Referrer-Policy to strict-origin-when-cross-origin or no-referrer.',
+        maskedEvidence: referrerPolicy,
+        fixPrompt: `Change my Referrer-Policy header to strict-origin-when-cross-origin.`
+      });
+    }
   }
 
-  // 6. Technology Disclosure Headers
+  // 6. Technology Disclosure Headers — OWASP A05:2021 / ASVS V14.3.3
   if (xPoweredBy) {
     findings.push({
       id: 'HDR-LEAK-POWERED-BY',
@@ -191,11 +226,11 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
       severity: 'low',
       deduction: 5,
       title: `Technology Disclosure via X-Powered-By: ${xPoweredBy}`,
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.3.3)',
       impact: 'Explicitly discloses underlying backend frameworks (e.g. Express, Next.js), helping attackers target known version-specific exploits.',
-      remediationSummary: 'Disable poweredByHeader: false in your server/framework configuration.',
+      remediationSummary: 'Suppress X-Powered-By (e.g., poweredByHeader: false in Next.js or app.disable("x-powered-by") in Express).',
       maskedEvidence: xPoweredBy,
-      fixPrompt: `In my Next.js next.config.js, disable the X-Powered-By header by setting poweredByHeader: false.`
+      fixPrompt: `Disable the X-Powered-By response header in my server configuration.`
     });
   }
 
@@ -206,15 +241,15 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
       severity: 'low',
       deduction: 5,
       title: `Verbose Server Version Banner: ${serverHeader}`,
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.3.3)',
       impact: 'Exposes exact web server software versions, allowing attackers to check vulnerability databases (CVEs) for targeted exploits.',
-      remediationSummary: 'Configure web server to suppress version details (e.g. server_tokens off).',
+      remediationSummary: 'Configure web server to suppress version details (e.g. server_tokens off in Nginx).',
       maskedEvidence: serverHeader,
-      fixPrompt: `How do I suppress verbose server version numbers from my web server response headers?`
+      fixPrompt: `Suppress verbose server version numbers from my web server response headers.`
     });
   }
 
-  // 7. CORS Configuration
+  // 7. CORS Configuration — OWASP A01:2021 / ASVS V14.5.3
   if (corsOrigin === '*' && corsCredentials?.toLowerCase() === 'true') {
     findings.push({
       id: 'CORS-WILDCARD-WITH-CREDENTIALS',
@@ -222,62 +257,83 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
       severity: 'high',
       deduction: 25,
       title: 'Dangerous CORS: Wildcard Origin Combined with Credentials',
-      owaspMapping: 'OWASP A01:2021 - Broken Access Control',
-      impact: 'Allowing all origins (*) while allowing credentials (true) enables malicious third-party websites to make authenticated requests and read sensitive user sessions.',
-      remediationSummary: 'Specify explicit trusted origins instead of wildcard * when allowing credentials.',
-      fixPrompt: `My CORS configuration permits Access-Control-Allow-Origin: * alongside Allow-Credentials: true.
-Fix this in my API route middleware by checking against a strict whitelist of allowed domains.`
+      owaspMapping: 'OWASP A01:2021 - Broken Access Control (ASVS V14.5.3)',
+      impact: 'Allowing all origins (*) while allowing credentials (true) enables malicious third-party websites to make authenticated requests and read sensitive user responses.',
+      remediationSummary: 'Validate the Origin header against an explicit allowlist instead of wildcard * when allowing credentials.',
+      fixPrompt: `My CORS configuration permits Access-Control-Allow-Origin: * alongside Access-Control-Allow-Credentials: true.
+Fix this by validating incoming Origin headers against a strict allowlist of trusted origins.`
+    });
+  } else if (corsOrigin?.toLowerCase() === 'null' && corsCredentials?.toLowerCase() === 'true') {
+    findings.push({
+      id: 'CORS-NULL-ORIGIN-WITH-CREDENTIALS',
+      category: 'cors',
+      severity: 'high',
+      deduction: 25,
+      title: 'Dangerous CORS: Null Origin Allowed with Credentials',
+      owaspMapping: 'OWASP A01:2021 - Broken Access Control (ASVS V14.5.3)',
+      impact: 'Sandboxed iframes and local contexts send Origin: null. Trusting "null" with credentials allows untrusted pages to read authenticated responses.',
+      remediationSummary: 'Reject "null" origins in CORS middleware and restrict Access-Control-Allow-Origin to an explicit HTTPS allowlist.',
+      fixPrompt: `My CORS configuration allows Access-Control-Allow-Origin: null with Access-Control-Allow-Credentials: true.
+Fix this by rejecting null origins and matching only explicit trusted origins.`
     });
   }
 
-  // 8. Cookie Hygiene (Set-Cookie analysis)
+  // 8. Cookie Hygiene (Set-Cookie attribute parsing) — OWASP A05:2021 / ASVS V3.4
   const setCookies = getSetCookieHeaders(headers);
   for (const cookieStr of setCookies) {
-    const cookieNameMatch = cookieStr.match(/^([^=;]+)=/);
+    const rawParts = cookieStr.split(';');
+    const cookieNamePart = rawParts[0] || '';
+    const cookieNameMatch = cookieNamePart.match(/^([^=]+)=/);
     const cookieName = cookieNameMatch ? cookieNameMatch[1].trim() : 'Cookie';
-    const lowerCookie = cookieStr.toLowerCase();
+    const attrs = rawParts.slice(1).map((a) => a.trim().toLowerCase());
 
+    const hasHttpOnly = attrs.includes('httponly');
+    const hasSecure = attrs.includes('secure');
+    const sameSiteAttr = attrs.find((a) => a === 'samesite' || a.startsWith('samesite='));
+    const isSameSiteNone = sameSiteAttr === 'samesite=none';
     const isAuthCookie = /(sess|token|auth|jwt|sid|key)/i.test(cookieName);
 
-    if (isAuthCookie && !lowerCookie.includes('httponly')) {
+    if (isAuthCookie && !hasHttpOnly) {
       findings.push({
         id: `COOKIE-MISSING-HTTPONLY-${cookieName.toUpperCase()}`,
         category: 'cookies',
         severity: 'high',
         deduction: 25,
         title: `Auth Cookie "${cookieName}" Missing HttpOnly Flag`,
-        owaspMapping: 'OWASP ASVS V3.4 - Cookie Architecture',
-        impact: `Because "${cookieName}" lacks the HttpOnly directive, any client-side JavaScript or XSS vulnerability can read this authentication token and hijack the user session.`,
+        owaspMapping: 'OWASP ASVS V3.4.2 - Cookie Security',
+        impact: `Because "${cookieName}" lacks the HttpOnly directive, client-side JavaScript or an XSS vulnerability can read this authentication token and hijack the user session.`,
         remediationSummary: 'Add the HttpOnly directive to all session and authentication cookies.',
-        fixPrompt: `Ensure the cookie "${cookieName}" is set with httpOnly: true, secure: true, and sameSite: 'lax' (or 'strict') in my Next.js / server cookie settings.`
+        fixPrompt: `Ensure the cookie "${cookieName}" is set with httpOnly: true, secure: true, and sameSite: 'lax' (or 'strict') in server cookie options.`
       });
     }
 
-    if (isHttps && !lowerCookie.includes('secure')) {
+    if ((isHttps || isSameSiteNone) && !hasSecure) {
       findings.push({
         id: `COOKIE-MISSING-SECURE-${cookieName.toUpperCase()}`,
         category: 'cookies',
         severity: 'medium',
         deduction: 10,
-        title: `Cookie "${cookieName}" Missing Secure Flag on HTTPS`,
-        owaspMapping: 'OWASP ASVS V3.4 - Cookie Architecture',
-        impact: 'Cookies without the Secure flag can be transmitted in cleartext over unencrypted HTTP, risking interception.',
-        remediationSummary: 'Add the Secure flag to all cookies served over HTTPS.',
+        title: `Cookie "${cookieName}" Missing Secure Flag`,
+        owaspMapping: 'OWASP ASVS V3.4.1 - Cookie Security',
+        impact: isSameSiteNone
+          ? 'Cookies with SameSite=None without the Secure flag are rejected by modern browsers and risk cleartext transmission.'
+          : 'Cookies without the Secure flag can be transmitted in cleartext over unencrypted HTTP, risking interception.',
+        remediationSummary: 'Add the Secure flag to all cookies served over HTTPS or using SameSite=None.',
         fixPrompt: `Ensure my cookie "${cookieName}" has secure: true enabled in production.`
       });
     }
 
-    if (!lowerCookie.includes('samesite')) {
+    if (!sameSiteAttr) {
       findings.push({
         id: `COOKIE-MISSING-SAMESITE-${cookieName.toUpperCase()}`,
         category: 'cookies',
         severity: 'medium',
         deduction: 10,
         title: `Cookie "${cookieName}" Missing SameSite Attribute`,
-        owaspMapping: 'OWASP ASVS V3.4 - Cookie Architecture',
+        owaspMapping: 'OWASP ASVS V3.4.3 - Cookie Security',
         impact: 'Cookies without SameSite flags may be sent in cross-site requests, exposing the application to Cross-Site Request Forgery (CSRF).',
         remediationSummary: 'Add SameSite=Lax or SameSite=Strict to cookie directives.',
-        fixPrompt: `Set sameSite: 'lax' on the "${cookieName}" cookie in my application.`
+        fixPrompt: `Set sameSite: 'lax' (or 'strict') along with httpOnly: true and secure: true on the "${cookieName}" cookie.`
       });
     }
   }

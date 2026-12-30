@@ -8,7 +8,17 @@ import {
   getSiteSpecificGuidance,
   FRAMEWORK_LABELS,
 } from '@/lib/scanner/remediation/framework-prompts';
-import { AlertCircle, AlertTriangle, Info, CheckCircle2, ChevronDown, ChevronUp, Wrench } from 'lucide-react';
+import {
+  AlertCircle,
+  AlertTriangle,
+  Info,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Wrench,
+  Copy,
+  Check,
+} from 'lucide-react';
 
 interface FindingCardProps {
   finding: Finding;
@@ -67,20 +77,28 @@ function getSeverityBadge(severity: FindingSeverity) {
 }
 
 export default function FindingCard({ finding, frameworkDetected, index = 0 }: FindingCardProps) {
-  const [showSteps, setShowSteps] = useState(false);
+  const [showPrompt, setShowPrompt] = useState(false);
+  const [copied, setCopied] = useState(false);
 
   const badge = getSeverityBadge(finding.severity);
   const IconComponent = badge.icon;
   const detectedKey = resolveDetectedFramework(frameworkDetected);
-  const tailoredGuidance = getSiteSpecificGuidance(finding, frameworkDetected);
+  const aiPrompt = getSiteSpecificGuidance(finding, frameworkDetected);
+  const hasPrompt = Boolean(aiPrompt && aiPrompt !== finding.remediationSummary);
 
-  // Compact card for informational / verified-safe items so they don't overwhelm the client
+  const handleCopyPrompt = () => {
+    if (!aiPrompt) return;
+    navigator.clipboard.writeText(aiPrompt);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  };
+
   if (finding.severity === 'info') {
     return (
       <motion.div
-        initial={{ opacity: 0, y: 12 }}
+        initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.3) }}
+        transition={{ duration: 0.2, delay: Math.min(index * 0.03, 0.25) }}
         className="w-full rounded-xl border border-white/[0.07] bg-[#0B0D11]/60 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
       >
         <div className="space-y-1">
@@ -104,12 +122,11 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 16 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.3, delay: Math.min(index * 0.05, 0.4), ease: [0.22, 1, 0.36, 1] }}
-      className={`w-full rounded-2xl border border-white/10 border-l-2 ${badge.accent} bg-[#0B0D11]/90 backdrop-blur-xl p-5 md:p-6 shadow-lg hover:border-white/20 transition-all space-y-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]`}
+      transition={{ duration: 0.25, delay: Math.min(index * 0.04, 0.3) }}
+      className={`w-full rounded-2xl border border-white/10 border-l-2 ${badge.accent} bg-[#0B0D11]/90 backdrop-blur-xl p-5 md:p-6 hover:border-white/20 transition-colors space-y-4 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.06)]`}
     >
-      {/* Top Header Row */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center space-x-2.5">
           <span className={`inline-flex items-center space-x-1.5 px-2.5 py-1 rounded-full text-xs font-mono font-bold border ${badge.border} ${badge.bg} ${badge.text}`}>
@@ -135,12 +152,10 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
         )}
       </div>
 
-      {/* Title */}
       <h3 className="text-base md:text-lg font-semibold text-white leading-snug">
         {finding.title}
       </h3>
 
-      {/* Asset location if present */}
       {finding.assetUrl && (
         <div className="flex items-center space-x-2 text-xs font-mono text-neutral-400 bg-[#050608] rounded-lg px-3 py-1.5 border border-white/[0.06] overflow-x-auto">
           <span className="text-neutral-500 shrink-0">Asset:</span>
@@ -148,7 +163,6 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
         </div>
       )}
 
-      {/* Evidence snippet if present */}
       {finding.maskedEvidence && (
         <div className="space-y-1">
           <span className="text-[11px] font-mono uppercase tracking-wider text-neutral-400">
@@ -160,7 +174,6 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
         </div>
       )}
 
-      {/* Plain-English Impact */}
       <div className="bg-[#050608]/80 rounded-xl p-3.5 border border-white/[0.06] space-y-1">
         <span className="text-xs font-semibold text-neutral-300">Why It Matters</span>
         <p className="text-xs text-neutral-400 leading-relaxed">
@@ -168,9 +181,8 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
         </p>
       </div>
 
-      {/* Site-Specific Recommendation */}
       <div className="bg-white/[0.02] rounded-xl p-3.5 border border-white/[0.08] space-y-2.5">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center space-x-2">
             <Wrench className="h-3.5 w-3.5 text-neutral-300 shrink-0" />
             <span className="text-xs font-semibold text-white">
@@ -179,15 +191,27 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
             </span>
           </div>
 
-          {tailoredGuidance && tailoredGuidance !== finding.remediationSummary && (
-            <button
-              type="button"
-              onClick={() => setShowSteps(!showSteps)}
-              className="text-[11px] text-neutral-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-all flex items-center space-x-1 font-medium cursor-pointer"
-            >
-              <span>{showSteps ? 'Hide Steps' : 'Implementation Steps'}</span>
-              {showSteps ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-            </button>
+          {hasPrompt && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={handleCopyPrompt}
+                className="text-[11px] text-neutral-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-colors flex items-center space-x-1 font-medium cursor-pointer"
+              >
+                {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+                <span>{copied ? 'Copied' : 'Copy AI Prompt'}</span>
+              </button>
+
+              <button
+                type="button"
+                aria-expanded={showPrompt}
+                onClick={() => setShowPrompt(!showPrompt)}
+                className="text-[11px] text-neutral-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 transition-colors flex items-center space-x-1 font-medium cursor-pointer"
+              >
+                <span>{showPrompt ? 'Hide Prompt' : 'View AI Prompt'}</span>
+                {showPrompt ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
+              </button>
+            </div>
           )}
         </div>
 
@@ -197,13 +221,13 @@ export default function FindingCard({ finding, frameworkDetected, index = 0 }: F
 
         <div
           className={`grid transition-[grid-template-rows,opacity] duration-200 ease-out ${
-            showSteps && tailoredGuidance ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+            showPrompt && hasPrompt ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
           }`}
         >
           <div className="overflow-hidden">
-            {tailoredGuidance && (
+            {hasPrompt && (
               <div className="mt-1 p-3.5 bg-[#050608] rounded-xl border border-white/[0.08] font-mono text-xs text-neutral-300 whitespace-pre-wrap leading-relaxed">
-                {tailoredGuidance}
+                {aiPrompt}
               </div>
             )}
           </div>

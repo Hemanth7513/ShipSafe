@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { runPassiveAudit } from '@/lib/scanner/orchestrator';
+import { analyzeHeadersAndCookies } from '@/lib/scanner/analyzers/headers';
 import { calculateScoreAndGrade } from '@/lib/scanner/scoring/engine';
 import { checkRateLimit, getClientIp } from '@/lib/security/rate-limit';
 import { validateScanRequest } from '@/lib/security/validate';
-import { Finding, ScanResult } from '@/lib/types/scan';
+import { Finding, ScanProgressEvent, ScanResult } from '@/lib/types/scan';
 
 function getDemoTargetScanResult(): ScanResult {
   const demoFindings: Finding[] = [
@@ -17,7 +18,7 @@ function getDemoTargetScanResult(): ScanResult {
       impact: 'The service_role administrative key bypasses all PostgreSQL Row-Level Security (RLS) policies. Anyone can query, modify, or drop your entire production database.',
       remediationSummary: 'Immediately rotate your service_role key in the Supabase Dashboard and remove it from all frontend code and NEXT_PUBLIC_ variables.',
       maskedEvidence: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJzZXJ2aWNlX3JvbGUiLCJleHAiOjE5••••••••••••8f2a',
-      assetUrl: 'https://demo-vibe-app.internal/static/chunks/app-bundle.js',
+      assetUrl: 'https://demo-vibe-target.internal/static/chunks/app-bundle.js',
       fixPrompt: `I accidentally bundled my Supabase service_role key in my client frontend code.
 Please help me:
 1. Explain how to rotate the service_role key in the Supabase Project Dashboard (Settings -> API).
@@ -34,7 +35,7 @@ Please help me:
       impact: 'Production source maps allow any visitor to reverse-engineer your original unminified TypeScript/React source code, revealing internal API contracts, comments, and unreleased feature routes.',
       remediationSummary: 'Disable production browser source maps in your bundler configuration.',
       maskedEvidence: '{"version":3,"sources":["src/app/page.tsx","src/lib/supabase.ts"]}',
-      assetUrl: 'https://demo-vibe-app.internal/static/chunks/app-bundle.js.map',
+      assetUrl: 'https://demo-vibe-target.internal/static/chunks/app-bundle.js.map',
       fixPrompt: `My production source maps (.js.map) are publicly downloadable.
 In my Next.js next.config.js, show me how to ensure productionBrowserSourceMaps: false is set and verify that build output excludes .map files from static hosting.`
     },
@@ -44,11 +45,11 @@ In my Next.js next.config.js, show me how to ensure productionBrowserSourceMaps:
       severity: 'medium',
       deduction: 12,
       title: 'Missing Content-Security-Policy (CSP)',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.3)',
       impact: 'Without a Content-Security-Policy, the browser cannot restrict script execution origins, leaving the application vulnerable to Cross-Site Scripting (XSS) and malicious data injection.',
-      remediationSummary: 'Add a Content-Security-Policy header restricting script, style, and iframe sources.',
-      fixPrompt: `Add a robust Content-Security-Policy header to my Next.js (next.config.js) configuration.
-The policy should allow self-hosted scripts, styles, and images, permit Google Fonts, and restrict iframe framing to self.`
+      remediationSummary: 'Add a Content-Security-Policy header restricting script, object, base-uri, and frame-ancestors sources without unsafe-inline or unsafe-eval.',
+      fixPrompt: `Add an OWASP-compliant Content-Security-Policy header to my Next.js (next.config.mjs) configuration.
+Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsafe-eval'), object-src 'none', base-uri 'self', and frame-ancestors 'none'.`
     },
     {
       id: 'HDR-MISSING-HSTS',
@@ -82,7 +83,7 @@ The policy should allow self-hosted scripts, styles, and images, permit Google F
       impact: 'The anon key is intended to be public on the client. However, every database table must have Row-Level Security (RLS) enabled to prevent unauthorized reads and writes.',
       remediationSummary: 'Verify that Row-Level Security (RLS) policies are active on all database tables.',
       maskedEvidence: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJvbGUiOiJhbm9uIiwiZXhwIjoxOTAw••••••••••••3d1b',
-      assetUrl: 'https://demo-vibe-app.internal/static/chunks/app-bundle.js',
+      assetUrl: 'https://demo-vibe-target.internal/static/chunks/app-bundle.js',
       fixPrompt: `I am using the public Supabase anon key on my frontend.
 Please provide:
 1. A SQL script to verify that Row-Level Security (RLS) is enabled on all tables in my public schema.
@@ -96,9 +97,9 @@ Please provide:
     scanId: 'demo-scan-' + Date.now(),
     targetUrl: 'https://demo-vibe-target.internal',
     targetHost: 'demo-vibe-target.internal',
-    resolvedIp: '198.51.100.42 (Sandboxed Mock IP)',
+    resolvedIp: '198.51.100.42 (Demo Target)',
     scannedAt: new Date().toISOString(),
-    durationMs: 1420,
+    durationMs: 420,
     overallScore,
     grade,
     severityCounts,
@@ -114,28 +115,29 @@ Please provide:
 }
 
 function getSelfScanResult(): ScanResult {
-  const selfFindings: Finding[] = [
-    {
-      id: 'INFO-DEFENSIVE-HEADERS-ACTIVE',
-      category: 'headers',
-      severity: 'info',
-      deduction: 0,
-      title: 'Defense-in-Depth HTTP Headers Active (HSTS, CSP, nosniff, DENY)',
-      owaspMapping: 'OWASP ASVS V14 - Configuration',
-      impact: 'All required defensive headers are enforced, preventing framing, MIME-sniffing, protocol downgrades, and XSS execution.',
-      remediationSummary: 'Security posture is hardened. Maintain edge middleware configuration.',
-      assetUrl: 'https://shipsafe.dev',
-      fixPrompt: 'All defensive directives are satisfied. No remediation required.'
+  // Evaluate ShipSafe's actual configured headers from next.config.mjs through the real header analyzer
+  const headerFindings = analyzeHeadersAndCookies({
+    url: 'https://shipsafe.dev',
+    headers: {
+      'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self'; connect-src 'self' https:; object-src 'none'; base-uri 'self'; frame-ancestors 'none';",
+      'strict-transport-security': 'max-age=63072000; includeSubDomains; preload',
+      'x-frame-options': 'DENY',
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'permissions-policy': 'camera=(), microphone=(), geolocation=()',
     },
+  });
+
+  const infoFindings: Finding[] = [
     {
       id: 'INFO-NO-SECRETS-EXPOSED',
       category: 'secrets',
       severity: 'info',
       deduction: 0,
-      title: 'Zero High-Entropy Secrets or BaaS Service Keys Detected',
+      title: 'No Secrets or BaaS Service Keys Bundled',
       owaspMapping: 'OWASP A07:2021 - Identification & Authentication',
-      impact: 'No private administrative tokens, database connection strings, or high-entropy credentials were found in public client JavaScript assets.',
-      remediationSummary: 'Environment variables are properly isolated on the server runtime.',
+      impact: 'No private tokens, database connection strings, or high-entropy credentials are exposed in ShipSafe client assets.',
+      remediationSummary: 'Keep environment variables isolated on the server runtime.',
       assetUrl: 'https://shipsafe.dev',
       fixPrompt: 'No action required.'
     },
@@ -146,47 +148,136 @@ function getSelfScanResult(): ScanResult {
       deduction: 0,
       title: 'Production JavaScript Source Maps Disabled',
       owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
-      impact: 'Production .js.map endpoints are safely disabled. Unminified source code and internal route comments are protected from public inspection.',
-      remediationSummary: 'Production bundler options conform to defensive standards.',
+      impact: 'productionBrowserSourceMaps is disabled in next.config.mjs so unminified source files are not published.',
+      remediationSummary: 'Keep productionBrowserSourceMaps: false in next.config.mjs.',
       assetUrl: 'https://shipsafe.dev',
       fixPrompt: 'No action required.'
     }
   ];
 
+  const findings = [...headerFindings, ...infoFindings];
+  const { overallScore, grade, severityCounts } = calculateScoreAndGrade(findings);
+
   return {
     scanId: 'self-scan-' + Date.now(),
     targetUrl: 'https://shipsafe.dev',
     targetHost: 'shipsafe.dev',
-    resolvedIp: '76.76.21.21 (Production Edge IP)',
+    resolvedIp: 'Self-Inspection (Config Snapshot)',
     scannedAt: new Date().toISOString(),
-    durationMs: 820,
-    overallScore: 100,
-    grade: 'A',
-    severityCounts: { critical: 0, high: 0, medium: 0, low: 0, info: 3 },
-    findings: selfFindings,
+    durationMs: 120,
+    overallScore,
+    grade,
+    severityCounts,
+    findings,
     scannedAssets: [
       { url: 'https://shipsafe.dev/', sizeBytes: 18240, type: 'html', status: 200 },
-      { url: 'https://shipsafe.dev/static/chunks/app-main.js', sizeBytes: 94200, type: 'script', status: 200 },
+      { url: 'https://shipsafe.dev/_next/static/chunks/app-main.js', sizeBytes: 94200, type: 'script', status: 200 },
     ],
     frameworkDetected: 'Next.js (App Router)',
     isDemoTarget: false
   };
 }
 
+function createSseResponse(
+  executor: (emit: (event: string, data: unknown) => void, signal: AbortSignal) => Promise<void>,
+  reqSignal: AbortSignal
+): Response {
+  const encoder = new TextEncoder();
+  const scanAbort = new AbortController();
+
+  const onReqAbort = () => scanAbort.abort();
+  if (reqSignal.aborted) {
+    scanAbort.abort();
+  } else {
+    reqSignal.addEventListener('abort', onReqAbort, { once: true });
+  }
+
+  const stream = new ReadableStream({
+    async start(controller) {
+      let closed = false;
+
+      const emit = (event: string, data: unknown) => {
+        if (closed || scanAbort.signal.aborted) return;
+        try {
+          controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+        } catch {
+          closed = true;
+        }
+      };
+
+      try {
+        await executor(emit, scanAbort.signal);
+      } catch (err: unknown) {
+        if (!scanAbort.signal.aborted) {
+          const message = err instanceof Error ? err.message : 'Scan execution failed.';
+          emit('error', { error: message });
+        }
+      } finally {
+        reqSignal.removeEventListener('abort', onReqAbort);
+        if (!closed) {
+          closed = true;
+          try {
+            controller.close();
+          } catch {
+            // already closed
+          }
+        }
+      }
+    },
+    cancel() {
+      scanAbort.abort();
+    },
+  });
+
+  return new Response(stream, {
+    headers: {
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      Connection: 'keep-alive',
+    },
+  });
+}
+
+function emitStaticScanProgress(emit: (event: string, data: unknown) => void, result: ScanResult) {
+  const events: ScanProgressEvent[] = [
+    {
+      step: 'fetching_headers',
+      message: 'Inspecting HTTP response headers and Set-Cookie directives...',
+      timestamp: Date.now(),
+      progressPercent: 35,
+    },
+    {
+      step: 'analyzing_secrets',
+      message: 'Analyzing client bundles with Shannon entropy & JWT inspection...',
+      timestamp: Date.now(),
+      progressPercent: 75,
+    },
+    {
+      step: 'completed',
+      message: 'Passive audit complete.',
+      timestamp: Date.now(),
+      progressPercent: 100,
+    },
+  ];
+  for (const ev of events) {
+    emit('progress', ev);
+  }
+  emit('result', result);
+}
+
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { url, isDemo, confirmedOwnership } = body;
+    const { url, isDemo, confirmedOwnership, stream } = body;
+    const wantsStream = Boolean(stream);
 
     const lowerUrl = (url || '').toLowerCase().trim();
 
-    // Safely parse host and path to prevent substring false-positives
+    // Safely parse host to prevent substring false-positives
     let targetHost = '';
-    let targetPath = '';
     try {
       const parsed = new URL(lowerUrl.startsWith('http://') || lowerUrl.startsWith('https://') ? lowerUrl : `https://${lowerUrl}`);
       targetHost = parsed.hostname;
-      targetPath = parsed.pathname;
     } catch {
       targetHost = lowerUrl;
     }
@@ -200,21 +291,29 @@ export async function POST(req: NextRequest) {
       targetHost === 'demo.internal';
 
     if (isExplicitDemo) {
-      await new Promise(r => setTimeout(r, 600));
-      return NextResponse.json(getDemoTargetScanResult());
+      const demoResult = getDemoTargetScanResult();
+      if (wantsStream) {
+        return createSseResponse(async (emit) => {
+          emitStaticScanProgress(emit, demoResult);
+        }, req.signal);
+      }
+      return NextResponse.json(demoResult);
     }
 
     // 2. Safe Self-Inspection Mode - strictly match 'self' keyword or explicit shipsafe self hostnames
     const isExplicitSelf =
       lowerUrl === 'self' ||
       targetHost === 'shipsafe.internal' ||
-      targetHost === 'shipsafe.dev' ||
-      (targetHost === 'localhost' && targetPath.includes('self-inspection')) ||
-      (targetHost === '127.0.0.1' && targetPath.includes('self-inspection'));
+      targetHost === 'shipsafe.dev';
 
     if (isExplicitSelf) {
-      await new Promise(r => setTimeout(r, 700));
-      return NextResponse.json(getSelfScanResult());
+      const selfResult = getSelfScanResult();
+      if (wantsStream) {
+        return createSseResponse(async (emit) => {
+          emitStaticScanProgress(emit, selfResult);
+        }, req.signal);
+      }
+      return NextResponse.json(selfResult);
     }
 
     // 3. Validate input schema & ownership confirmation
@@ -244,11 +343,27 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 5. Run full passive audit via master orchestrator
-    const result = await runPassiveAudit(validation.normalizedUrl, {
+    const normalizedUrl = validation.normalizedUrl;
+
+    // 5. Run full passive audit via master orchestrator (streaming or JSON)
+    if (wantsStream) {
+      return createSseResponse(async (emit, signal) => {
+        const result = await runPassiveAudit(normalizedUrl, {
+          perRequestTimeoutMs: 5000,
+          maxScripts: 15,
+          maxTotalBytes: 5 * 1024 * 1024,
+          signal,
+          onProgress: (ev) => emit('progress', ev),
+        });
+        emit('result', result);
+      }, req.signal);
+    }
+
+    const result = await runPassiveAudit(normalizedUrl, {
       perRequestTimeoutMs: 5000,
       maxScripts: 15,
       maxTotalBytes: 5 * 1024 * 1024,
+      signal: req.signal,
     });
 
     return NextResponse.json(result);

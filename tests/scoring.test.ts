@@ -78,7 +78,14 @@ function runScoringTests() {
   const md = generateMarkdownReport(mockScanResult);
   assert(md.includes('# ShipSafe Security Hygiene Report'), 'Report includes main title banner');
   assert(md.includes('Overall Grade:** **D** (60/100)'), 'Report includes Grade D badge');
-  assert(md.includes('Fix prompt content'), 'Report includes AI Fix Prompt snippet');
+  assert(md.includes('Next.js App Router'), 'Report includes framework-tailored prompt for Next.js');
+
+  const viteReport = generateMarkdownReport({
+    ...mockScanResult,
+    frameworkDetected: 'Vite',
+    findings: [mockMedium],
+  });
+  assert(viteReport.includes('vite.config') || viteReport.includes('Vite'), 'Markdown export tailors remediation prompt to detected framework');
 
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);

@@ -13,13 +13,26 @@ export interface OrchestratorOptions {
   maxTotalBytes?: number;
   perRequestTimeoutMs?: number;
   concurrency?: number;
+  signal?: AbortSignal;
 }
 
 const DEFAULT_MAX_SCRIPTS = 15;
 const DEFAULT_MAX_BYTES = 5 * 1024 * 1024; // 5 MB
 const DEFAULT_CONCURRENCY = 4;
 
-export function detectFramework(html: string, scriptUrls: string[]): string {
+function throwIfAborted(signal?: AbortSignal) {
+  if (signal?.aborted) {
+    const err = new Error('Scan cancelled.');
+    err.name = 'AbortError';
+    throw err;
+  }
+}
+
+export function detectFramework(
+  html: string,
+  scriptUrls: string[],
+  headers?: Record<string, string | string[] | undefined>
+): string {
   if (html.includes('id="__NEXT_DATA__"') || scriptUrls.some(s => s.includes('/_next/'))) {
     return 'Next.js';
   }
@@ -31,6 +44,11 @@ export function detectFramework(html: string, scriptUrls: string[]): string {
   }
   if (html.includes('id="root"') && scriptUrls.some(s => s.includes('/assets/index-') || s.includes('@vite/client'))) {
     return 'Vite';
+  }
+  const poweredBy = headers?.['x-powered-by'];
+  const poweredByStr = Array.isArray(poweredBy) ? poweredBy.join(' ') : poweredBy || '';
+  if (poweredByStr.toLowerCase().includes('express')) {
+    return 'Express';
   }
   return 'Generic Web App';
 }
@@ -50,6 +68,9 @@ export async function runPassiveAudit(
   const maxScripts = options.maxScripts ?? DEFAULT_MAX_SCRIPTS;
   const maxBytes = options.maxTotalBytes ?? DEFAULT_MAX_BYTES;
   const concurrency = options.concurrency ?? DEFAULT_CONCURRENCY;
+  const signal = options.signal;
+
+  throwIfAborted(signal);
 
   // Step 1: Initial SSRF check on target URL
   options.onProgress?.({
@@ -64,6 +85,7 @@ export async function runPassiveAudit(
     throw new Error(ssrfResult.error || 'Target blocked by SSRF Guard.');
   }
 
+  throwIfAborted(signal);
   const resolvedIp = ssrfResult.resolvedIp || 'Unknown';
 
   // Step 2: Fetch Root HTML & Analyze Headers
@@ -74,7 +96,7 @@ export async function runPassiveAudit(
     progressPercent: 30
   });
 
-  const rootFetch = await safeFetch(targetUrl, options.perRequestTimeoutMs);
+  const rootFetch = await safeFetch(targetUrl, options.perRequestTimeoutMs, 5, signal);
   totalBytes += Buffer.byteLength(rootFetch.body, 'utf8');
 
   scannedAssets.push({
@@ -84,12 +106,13 @@ export async function runPassiveAudit(
     status: rootFetch.status
   });
 
-  // Run Module 1: Headers & Cookies
   const headerFindings = analyzeHeadersAndCookies({
     url: rootFetch.finalUrl,
     headers: rootFetch.headers
   });
   findings.push(...headerFindings);
+
+  throwIfAborted(signal);
 
   // Step 3: Discover Script Bundles in HTML
   options.onProgress?.({
@@ -123,7 +146,7 @@ export async function runPassiveAudit(
     }
   });
 
-  const frameworkDetected = detectFramework(rootFetch.body, discoveredScriptUrls);
+  const frameworkDetected = detectFramework(rootFetch.body, discoveredScriptUrls, rootFetch.headers);
 
   // Step 4: Download & Inspect JavaScript Bundles with concurrency batching
   options.onProgress?.({
@@ -137,12 +160,15 @@ export async function runPassiveAudit(
   const sourceMapUrlsToCheck: string[] = [];
 
   for (let i = 0; i < scriptSlice.length; i += concurrency) {
+    throwIfAborted(signal);
     if (totalBytes >= maxBytes) break;
 
     const batch = scriptSlice.slice(i, i + concurrency);
     const batchResults = await Promise.allSettled(
-      batch.map(url => safeFetch(url, options.perRequestTimeoutMs))
+      batch.map(url => safeFetch(url, options.perRequestTimeoutMs, 5, signal))
     );
+
+    throwIfAborted(signal);
 
     for (let j = 0; j < batch.length; j++) {
       if (totalBytes >= maxBytes) break;
@@ -161,11 +187,9 @@ export async function runPassiveAudit(
           status: scriptRes.status
         });
 
-        // Run Module 2: Secrets & BaaS Disambiguation
         const secretFindings = scanSourceForSecrets(scriptRes.body, scriptUrl);
         findings.push(...secretFindings);
 
-        // Check for source map reference in the script
         const mapMatch = scriptRes.body.match(/\/\/#\s*sourceMappingURL=([^\s]+)/);
         if (mapMatch && mapMatch[1]) {
           try {
@@ -181,6 +205,8 @@ export async function runPassiveAudit(
     }
   }
 
+  throwIfAborted(signal);
+
   // Step 5: Check Build Artifacts & Source Maps in parallel
   options.onProgress?.({
     step: 'verifying_artifacts',
@@ -195,8 +221,10 @@ export async function runPassiveAudit(
 
   if (totalBytes < maxBytes) {
     const artifactResults = await Promise.allSettled(
-      artifactUrls.map(url => safeFetch(url, options.perRequestTimeoutMs))
+      artifactUrls.map(url => safeFetch(url, options.perRequestTimeoutMs, 5, signal))
     );
+
+    throwIfAborted(signal);
 
     for (let i = 0; i < artifactUrls.length; i++) {
       const checkUrl = artifactUrls[i];
@@ -206,6 +234,13 @@ export async function runPassiveAudit(
         const artRes = res.value;
         const artBytes = Buffer.byteLength(artRes.body, 'utf8');
         totalBytes += artBytes;
+
+        scannedAssets.push({
+          url: checkUrl,
+          sizeBytes: artBytes,
+          type: 'artifact',
+          status: artRes.status
+        });
 
         const contentType = typeof artRes.headers['content-type'] === 'string'
           ? artRes.headers['content-type']
@@ -219,12 +254,13 @@ export async function runPassiveAudit(
     }
   }
 
-  // Check discovered source maps in parallel
   const mapsToCheck = sourceMapUrlsToCheck.slice(0, 3);
   if (mapsToCheck.length > 0 && totalBytes < maxBytes) {
     const mapResults = await Promise.allSettled(
-      mapsToCheck.map(mapUrl => safeFetch(mapUrl, options.perRequestTimeoutMs))
+      mapsToCheck.map(mapUrl => safeFetch(mapUrl, options.perRequestTimeoutMs, 5, signal))
     );
+
+    throwIfAborted(signal);
 
     for (let i = 0; i < mapsToCheck.length; i++) {
       const mapUrl = mapsToCheck[i];
@@ -232,6 +268,15 @@ export async function runPassiveAudit(
 
       if (res.status === 'fulfilled') {
         const mapRes = res.value;
+        const mapBytes = Buffer.byteLength(mapRes.body, 'utf8');
+
+        scannedAssets.push({
+          url: mapUrl,
+          sizeBytes: mapBytes,
+          type: 'map',
+          status: mapRes.status
+        });
+
         const contentType = typeof mapRes.headers['content-type'] === 'string'
           ? mapRes.headers['content-type']
           : undefined;
@@ -245,14 +290,21 @@ export async function runPassiveAudit(
   }
 
   options.onProgress?.({
-    step: 'completed',
-    message: 'Passive audit complete. Finalizing security scorecard...',
+    step: 'calculating_score',
+    message: 'Computing weighted score and generating remediation prompts...',
     timestamp: Date.now(),
-    progressPercent: 100
+    progressPercent: 95
   });
 
   const durationMs = Date.now() - startTime;
   const { overallScore, grade, severityCounts } = calculateScoreAndGrade(findings);
+
+  options.onProgress?.({
+    step: 'completed',
+    message: 'Passive audit complete.',
+    timestamp: Date.now(),
+    progressPercent: 100
+  });
 
   return {
     scanId: `scan-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,

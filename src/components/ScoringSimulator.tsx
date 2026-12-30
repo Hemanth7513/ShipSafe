@@ -1,21 +1,23 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Check, BarChart3 } from 'lucide-react';
+import { calculateScoreAndGrade } from '@/lib/scanner/scoring/engine';
+import { Finding, FindingSeverity, LetterGrade } from '@/lib/types/scan';
 
-interface FindingSimItem {
+interface SimOption {
   id: string;
-  category: string;
-  severity: 'critical' | 'high' | 'medium' | 'low';
+  category: Finding['category'];
+  severity: Exclude<FindingSeverity, 'info'>;
   title: string;
   deduction: number;
   selected: boolean;
 }
 
-const DEFAULT_FINDINGS: FindingSimItem[] = [
+const DEFAULT_OPTIONS: SimOption[] = [
   {
     id: 'f1',
-    category: 'BaaS & Secrets',
+    category: 'baas',
     severity: 'critical',
     title: 'Leaked Supabase service_role Key in Client Bundle',
     deduction: 40,
@@ -23,7 +25,7 @@ const DEFAULT_FINDINGS: FindingSimItem[] = [
   },
   {
     id: 'f2',
-    category: 'Build Artifacts',
+    category: 'artifacts',
     severity: 'high',
     title: 'Exposed Production Source Map (.js.map)',
     deduction: 25,
@@ -31,15 +33,15 @@ const DEFAULT_FINDINGS: FindingSimItem[] = [
   },
   {
     id: 'f3',
-    category: 'Secrets',
+    category: 'secrets',
     severity: 'high',
-    title: 'Leaked Third-Party API Key (Stripe / OpenAI)',
+    title: 'Leaked AWS Access Key ID (AKIA...)',
     deduction: 25,
     selected: false,
   },
   {
     id: 'f4',
-    category: 'Headers',
+    category: 'headers',
     severity: 'medium',
     title: 'Missing Content-Security-Policy (CSP)',
     deduction: 12,
@@ -47,7 +49,7 @@ const DEFAULT_FINDINGS: FindingSimItem[] = [
   },
   {
     id: 'f5',
-    category: 'Headers',
+    category: 'headers',
     severity: 'medium',
     title: 'Missing Strict-Transport-Security (HSTS)',
     deduction: 12,
@@ -55,15 +57,15 @@ const DEFAULT_FINDINGS: FindingSimItem[] = [
   },
   {
     id: 'f6',
-    category: 'Cookies',
-    severity: 'low',
-    title: 'Session Cookie Missing HttpOnly Directive',
-    deduction: 8,
+    category: 'cookies',
+    severity: 'high',
+    title: 'Auth Cookie Missing HttpOnly Directive',
+    deduction: 25,
     selected: false,
   },
   {
     id: 'f7',
-    category: 'Headers',
+    category: 'headers',
     severity: 'low',
     title: 'Missing X-Content-Type-Options: nosniff',
     deduction: 5,
@@ -71,52 +73,62 @@ const DEFAULT_FINDINGS: FindingSimItem[] = [
   },
 ];
 
-function calculateGrade(score: number): { grade: string; color: string; bg: string; border: string; desc: string } {
-  if (score >= 95) return { grade: 'A+', color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', desc: 'Flawless institutional hygiene' };
-  if (score >= 85) return { grade: 'A', color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', desc: 'Robust defense-in-depth posture' };
-  if (score >= 70) return { grade: 'B', color: 'text-blue-400', bg: 'bg-blue-500/10', border: 'border-blue-500/30', desc: 'Acceptable hygiene with minor gaps' };
-  if (score >= 50) return { grade: 'C', color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30', desc: 'Moderate hygiene deficiencies' };
-  if (score >= 30) return { grade: 'D', color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30', desc: 'Vulnerable rapid-prototype posture' };
-  return { grade: 'F', color: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30', desc: 'Critical exposure: immediate remediation needed' };
-}
+const GRADE_STYLE: Record<LetterGrade, { color: string; bg: string; border: string; desc: string }> = {
+  A: { color: 'text-emerald-400', bg: 'bg-emerald-500/10', border: 'border-emerald-500/30', desc: 'Production hardened (90–100)' },
+  B: { color: 'text-neutral-100', bg: 'bg-white/[0.06]', border: 'border-white/20', desc: 'Good hygiene, minor gaps (80–89)' },
+  C: { color: 'text-amber-400', bg: 'bg-amber-500/10', border: 'border-amber-500/30', desc: 'Needs hardening (70–79)' },
+  D: { color: 'text-orange-400', bg: 'bg-orange-500/10', border: 'border-orange-500/30', desc: 'High risk exposure (60–69)' },
+  F: { color: 'text-red-400', bg: 'bg-red-500/10', border: 'border-red-500/30', desc: 'Critical leaks detected (<60)' },
+};
 
 export default function ScoringSimulator() {
-  const [items, setItems] = useState<FindingSimItem[]>(DEFAULT_FINDINGS);
+  const [items, setItems] = useState<SimOption[]>(DEFAULT_OPTIONS);
 
   const toggleItem = (id: string) => {
-    setItems(prev => prev.map(item => item.id === id ? { ...item, selected: !item.selected } : item));
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, selected: !item.selected } : item)));
   };
 
-  const totalDeductions = items.filter(i => i.selected).reduce((acc, curr) => acc + curr.deduction, 0);
-  const score = Math.max(0, 100 - totalDeductions);
-  const gradeInfo = calculateGrade(score);
+  const selectedItems = useMemo(() => items.filter((i) => i.selected), [items]);
 
-  const selectedCount = items.filter(i => i.selected).length;
+  const { overallScore, grade } = useMemo(() => {
+    const findings: Finding[] = selectedItems.map((item) => ({
+      id: item.id,
+      category: item.category,
+      severity: item.severity,
+      title: item.title,
+      impact: '',
+      remediationSummary: '',
+      fixPrompt: '',
+      deduction: item.deduction,
+    }));
+    return calculateScoreAndGrade(findings);
+  }, [selectedItems]);
+
+  const gradeInfo = GRADE_STYLE[grade];
 
   const setPreset = (mode: 'clean' | 'typical' | 'compromised') => {
     if (mode === 'clean') {
-      setItems(items.map(i => ({ ...i, selected: false })));
+      setItems((prev) => prev.map((i) => ({ ...i, selected: false })));
     } else if (mode === 'typical') {
-      setItems(items.map(i => ({ ...i, selected: ['f1', 'f2', 'f4', 'f7'].includes(i.id) })));
+      setItems((prev) => prev.map((i) => ({ ...i, selected: ['f1', 'f2', 'f4', 'f7'].includes(i.id) })));
     } else {
-      setItems(items.map(i => ({ ...i, selected: true })));
+      setItems((prev) => prev.map((i) => ({ ...i, selected: true })));
     }
   };
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-6 shadow-2xl relative overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
-      {/* Header */}
+    <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">
           <div className="inline-flex items-center space-x-2 text-[11px] font-mono text-neutral-400">
             <BarChart3 className="h-3.5 w-3.5 text-white" />
-            <span>Interactive Algorithmic Model</span>
+            <span>Scoring Model</span>
           </div>
           <h3 className="text-lg md:text-xl font-bold text-white tracking-tight">
-            Deterministic Scoring &amp; Letter Grade Simulator
+            Scoring &amp; Grade Simulator
           </h3>
           <p className="text-xs text-neutral-400 max-w-xl">
-            Toggle simulated security gaps to observe how weighted deductions dynamically impact your application’s final hygiene rating.
+            Runs the live scoring engine with per-severity caps (Critical ≤ 80, High ≤ 50, Medium ≤ 36, Low ≤ 15).
           </p>
         </div>
 
@@ -126,50 +138,48 @@ export default function ScoringSimulator() {
             onClick={() => setPreset('clean')}
             className="text-[10px] font-mono px-2.5 py-1 rounded bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 border border-white/10 transition-colors"
           >
-            Clean (A+)
+            Clean (A)
           </button>
           <button
             type="button"
             onClick={() => setPreset('typical')}
             className="text-[10px] font-mono px-2.5 py-1 rounded bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 border border-white/10 transition-colors"
           >
-            Vibe MVP (D)
+            Typical MVP (F)
           </button>
           <button
             type="button"
             onClick={() => setPreset('compromised')}
             className="text-[10px] font-mono px-2.5 py-1 rounded bg-white/[0.04] hover:bg-white/[0.08] text-neutral-300 border border-white/10 transition-colors"
           >
-            Breached (F)
+            All Selected (F)
           </button>
         </div>
       </div>
 
       {/* Live Score Output Banner */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5 rounded-2xl bg-[#050608] border border-white/[0.08] items-center">
-        {/* Score */}
         <div className="flex items-center space-x-4 sm:border-r sm:border-white/[0.06] pr-4">
           <div className="text-4xl md:text-5xl font-black font-mono text-white tracking-tight">
-            {score}
+            {overallScore}
           </div>
           <div className="space-y-0.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 block">
               Calculated Score
             </span>
             <span className="text-xs text-neutral-400 font-mono">
-              Base 100 - {totalDeductions} pts
+              100 - {100 - overallScore} capped pts
             </span>
           </div>
         </div>
 
-        {/* Grade */}
         <div className="flex items-center space-x-4 sm:border-r sm:border-white/[0.06] pr-4">
           <div className={`px-4 py-2 rounded-2xl border font-black text-2xl font-mono ${gradeInfo.bg} ${gradeInfo.border} ${gradeInfo.color}`}>
-            {gradeInfo.grade}
+            {grade}
           </div>
           <div className="space-y-0.5">
             <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 block">
-              Hygiene Grade
+              Grade
             </span>
             <span className="text-xs text-neutral-300 font-medium">
               {gradeInfo.desc}
@@ -177,18 +187,17 @@ export default function ScoringSimulator() {
           </div>
         </div>
 
-        {/* Selected findings count */}
-        <div className="space-y-1 sm:pl-2">
+        <div className="space-y-1.5 sm:pl-2">
           <div className="flex items-center justify-between text-xs font-mono text-neutral-400">
-            <span>Deductions Active:</span>
-            <span className="text-white font-bold">{selectedCount} findings</span>
+            <span>Active Findings:</span>
+            <span className="text-white font-bold">{selectedItems.length}</span>
           </div>
           <div className="h-2 w-full bg-white/[0.05] rounded-full overflow-hidden">
             <div
               className={`h-full transition-all duration-300 rounded-full ${
-                score >= 85 ? 'bg-emerald-400' : score >= 50 ? 'bg-amber-400' : 'bg-red-500'
+                overallScore >= 80 ? 'bg-emerald-400' : overallScore >= 60 ? 'bg-amber-400' : 'bg-red-500'
               }`}
-              style={{ width: `${score}%` }}
+              style={{ width: `${overallScore}%` }}
             />
           </div>
         </div>
@@ -197,7 +206,7 @@ export default function ScoringSimulator() {
       {/* Checkboxes List */}
       <div className="space-y-2">
         <span className="text-[11px] font-mono text-neutral-500 block">
-          Simulate Hygiene Gaps (Click to Toggle):
+          Toggle findings to test score calculation:
         </span>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">

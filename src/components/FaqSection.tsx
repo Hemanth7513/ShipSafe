@@ -50,7 +50,7 @@ export default function FaqSection() {
           Frequently Asked Questions
         </h2>
         <p className="text-xs md:text-sm text-neutral-400">
-          Everything you need to know about passive hygiene auditing, safety guarantees, and how ShipSafe operates:
+          How passive hygiene auditing works, what it inspects, and what stays on your browser.
         </p>
       </div>
 
@@ -69,6 +69,7 @@ export default function FaqSection() {
             >
               <button
                 type="button"
+                aria-expanded={isOpen}
                 onClick={() => toggle(index)}
                 className="w-full p-5 text-left flex items-center justify-between gap-4 select-none"
               >

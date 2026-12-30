@@ -1,14 +1,11 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
-import gsap from 'gsap';
-import { useGSAP } from '@gsap/react';
 import { ScanResult, LetterGrade } from '@/lib/types/scan';
 import { FileText, RotateCcw, ShieldCheck, AlertOctagon, Wrench, CheckCircle2 } from 'lucide-react';
 import SpotlightCard from './SpotlightCard';
-
-gsap.registerPlugin(useGSAP);
+import NumberTicker from './ui/NumberTicker';
 
 interface ScoreCardProps {
   result: ScanResult;
@@ -23,6 +20,9 @@ function getGradeStyles(grade: LetterGrade) {
       return {
         text: 'text-emerald-400',
         stroke: '#34d399',
+        beam: 'rgba(52, 211, 153, 0.6)',
+        spotlight: 'rgba(52, 211, 153, 0.09)',
+        glow: 'drop-shadow(0 0 8px rgba(52, 211, 153, 0.45))',
         bg: 'bg-emerald-500/[0.08]',
         border: 'border-emerald-500/30',
         label: 'Production Hardened',
@@ -31,6 +31,9 @@ function getGradeStyles(grade: LetterGrade) {
       return {
         text: 'text-neutral-100',
         stroke: '#e5e5e5',
+        beam: 'rgba(229, 229, 229, 0.5)',
+        spotlight: 'rgba(255, 255, 255, 0.075)',
+        glow: 'drop-shadow(0 0 8px rgba(255, 255, 255, 0.35))',
         bg: 'bg-white/[0.06]',
         border: 'border-white/20',
         label: 'Good Hygiene',
@@ -39,6 +42,9 @@ function getGradeStyles(grade: LetterGrade) {
       return {
         text: 'text-amber-400',
         stroke: '#fbbf24',
+        beam: 'rgba(251, 191, 36, 0.55)',
+        spotlight: 'rgba(251, 191, 36, 0.08)',
+        glow: 'drop-shadow(0 0 8px rgba(251, 191, 36, 0.4))',
         bg: 'bg-amber-500/[0.08]',
         border: 'border-amber-500/30',
         label: 'Needs Hardening',
@@ -47,6 +53,9 @@ function getGradeStyles(grade: LetterGrade) {
       return {
         text: 'text-orange-400',
         stroke: '#fb923c',
+        beam: 'rgba(251, 146, 60, 0.6)',
+        spotlight: 'rgba(251, 146, 60, 0.09)',
+        glow: 'drop-shadow(0 0 8px rgba(251, 146, 60, 0.45))',
         bg: 'bg-orange-500/[0.08]',
         border: 'border-orange-500/30',
         label: 'High Risk',
@@ -55,6 +64,9 @@ function getGradeStyles(grade: LetterGrade) {
       return {
         text: 'text-red-400',
         stroke: '#f87171',
+        beam: 'rgba(248, 113, 113, 0.65)',
+        spotlight: 'rgba(248, 113, 113, 0.1)',
+        glow: 'drop-shadow(0 0 8px rgba(248, 113, 113, 0.5))',
         bg: 'bg-red-500/[0.08]',
         border: 'border-red-500/30',
         label: 'Critical Leaks Detected',
@@ -63,8 +75,6 @@ function getGradeStyles(grade: LetterGrade) {
 }
 
 export default function ScoreCard({ result, onReset, onViewReport, isReportView }: ScoreCardProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const scoreRef = useRef<HTMLSpanElement>(null);
   const gradeStyle = getGradeStyles(result.grade);
   const urgentCount = result.severityCounts.critical + result.severityCounts.high;
   const hardeningCount = result.severityCounts.medium + result.severityCounts.low;
@@ -75,52 +85,17 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
   const clampedScore = Math.max(0, Math.min(100, result.overallScore));
   const strokeDashoffset = circumference - (clampedScore / 100) * circumference;
 
-  useGSAP(
-    () => {
-      const tl = gsap.timeline({ defaults: { ease: 'power3.out' } });
-
-      tl.from('.gsap-bento', {
-        y: 16,
-        opacity: 0,
-        duration: 0.45,
-        stagger: 0.08,
-        clearProps: 'transform,opacity',
-      }).from(
-        '.gsap-metric',
-        {
-          y: 10,
-          opacity: 0,
-          duration: 0.35,
-          stagger: 0.06,
-          clearProps: 'transform,opacity',
-        },
-        '-=0.25'
-      );
-
-      const counter = { val: 0 };
-      gsap.to(counter, {
-        val: result.overallScore,
-        duration: 0.9,
-        ease: 'power3.out',
-        onUpdate: () => {
-          if (scoreRef.current) {
-            scoreRef.current.textContent = `${Math.round(counter.val)}/100`;
-          }
-        },
-      });
-    },
-    { scope: containerRef, dependencies: [result.scanId, result.overallScore] }
-  );
-
   return (
-    <div
-      ref={containerRef}
-      className="w-full max-w-6xl mx-auto mb-8 print:hidden"
-    >
+    <div className="w-full max-w-6xl mx-auto mb-8 print:hidden">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Left Bento Card: Score Ring + Target Identity */}
-        <SpotlightCard className="gsap-bento lg:col-span-7 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col sm:flex-row items-center sm:items-stretch gap-6">
-          {/* Circular Score Ring */}
+        {/* Left Card: Score Ring + Target Identity */}
+        <SpotlightCard
+          spotlightColor={gradeStyle.spotlight}
+          borderBeamColor={gradeStyle.beam}
+          borderBeamDurationSec={8}
+          className="lg:col-span-7 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col sm:flex-row items-center sm:items-stretch gap-6"
+        >
+
           <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
             <svg className="h-28 w-28 -rotate-90" viewBox="0 0 100 100">
               <circle
@@ -140,22 +115,24 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
                 strokeWidth="7"
                 strokeLinecap="round"
                 strokeDasharray={circumference}
+                style={{ filter: gradeStyle.glow }}
                 initial={{ strokeDashoffset: circumference }}
                 animate={{ strokeDashoffset }}
-                transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+                transition={{ duration: 0.75, ease: [0.22, 1, 0.36, 1] }}
               />
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className={`text-3xl font-black font-mono leading-none ${gradeStyle.text}`}>
                 {result.grade}
               </span>
-              <span ref={scoreRef} className="text-[10px] font-mono text-neutral-400 mt-1">
-                0/100
-              </span>
+              <NumberTicker
+                value={result.overallScore}
+                suffix="/100"
+                className="text-[10px] font-mono text-neutral-400 mt-1"
+              />
             </div>
           </div>
 
-          {/* Target Metadata */}
           <div className="flex-1 flex flex-col justify-between text-center sm:text-left space-y-3">
             <div className="space-y-1.5">
               <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
@@ -164,7 +141,7 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
                 </span>
                 {result.isDemoTarget && (
                   <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-full bg-white/[0.05] text-neutral-400 border border-white/10">
-                    Safe Demo Target
+                    Demo Target
                   </span>
                 )}
               </div>
@@ -188,33 +165,33 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
           </div>
         </SpotlightCard>
 
-        {/* Right Bento Card: Priority Breakdown + Actions */}
-        <SpotlightCard className="gsap-bento lg:col-span-5 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-2xl shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col justify-between gap-5">
+        {/* Right Card: Priority Breakdown + Actions */}
+        <SpotlightCard className="lg:col-span-5 rounded-3xl border border-white/10 hover:border-white/20 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-colors flex flex-col justify-between gap-5">
           <div className="grid grid-cols-3 gap-2.5">
-            <div className="gsap-metric rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between text-red-400">
                 <AlertOctagon className="h-3.5 w-3.5" />
-                <span className="text-lg font-bold font-mono">{urgentCount}</span>
+                <NumberTicker value={urgentCount} className="text-lg font-bold font-mono" />
               </div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-2">
                 Fix Now
               </span>
             </div>
 
-            <div className="gsap-metric rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between text-amber-400">
                 <Wrench className="h-3.5 w-3.5" />
-                <span className="text-lg font-bold font-mono">{hardeningCount}</span>
+                <NumberTicker value={hardeningCount} className="text-lg font-bold font-mono" />
               </div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-2">
                 Harden
               </span>
             </div>
 
-            <div className="gsap-metric rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
+            <div className="rounded-2xl bg-[#050608]/80 border border-white/[0.06] p-3 flex flex-col justify-between">
               <div className="flex items-center justify-between text-emerald-400">
                 <CheckCircle2 className="h-3.5 w-3.5" />
-                <span className="text-lg font-bold font-mono">{safeCount}</span>
+                <NumberTicker value={safeCount} className="text-lg font-bold font-mono" />
               </div>
               <span className="text-[10px] font-mono uppercase tracking-wider text-neutral-400 mt-2">
                 Safe
@@ -222,13 +199,13 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
             </div>
           </div>
 
-          {/* Action Row */}
           <div className="flex items-center justify-end gap-2.5">
             {onViewReport && !isReportView ? (
               <motion.button
                 whileTap={{ scale: 0.98 }}
+                type="button"
                 onClick={onViewReport}
-                className="flex-1 flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-neutral-200 transition-all cursor-pointer"
+                className="flex-1 flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-medium text-neutral-200 transition-colors cursor-pointer"
               >
                 <FileText className="h-4 w-4 text-neutral-300" />
                 <span>Recommendations Report</span>
@@ -242,8 +219,9 @@ export default function ScoreCard({ result, onReset, onViewReport, isReportView 
 
             <motion.button
               whileTap={{ scale: 0.98 }}
+              type="button"
               onClick={onReset}
-              className="flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-all shadow-md cursor-pointer shrink-0"
+              className="flex items-center justify-center space-x-2 px-4 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               <RotateCcw className="h-4 w-4" />
               <span>New Audit</span>

@@ -1,48 +1,41 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React from 'react';
+import TiltCard from './ui/TiltCard';
 
 interface SpotlightCardProps {
   children: React.ReactNode;
   className?: string;
   spotlightColor?: string;
+  borderBeamColor?: string;
+  borderBeamDurationSec?: number;
+  tilt?: boolean;
+  maxTiltDeg?: number;
 }
 
 /**
- * Frosted obsidian container with a subtle cursor-tracking radial spotlight.
+ * Frosted obsidian container with cursor-tracking spotlight, optional border beam,
+ * and subtle 3D perspective tilt.
  */
 export default function SpotlightCard({
   children,
   className = '',
-  spotlightColor = 'rgba(255, 255, 255, 0.065)',
+  spotlightColor = 'rgba(255, 255, 255, 0.07)',
+  borderBeamColor,
+  borderBeamDurationSec = 8,
+  tilt = true,
+  maxTiltDeg = 3.2,
 }: SpotlightCardProps) {
-  const divRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ x: 0, y: 0 });
-  const [opacity, setOpacity] = useState(0);
-
-  const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!divRef.current) return;
-    const rect = divRef.current.getBoundingClientRect();
-    setPosition({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-  };
-
   return (
-    <div
-      ref={divRef}
-      onMouseMove={handleMouseMove}
-      onMouseEnter={() => setOpacity(1)}
-      onMouseLeave={() => setOpacity(0)}
-      className={`relative overflow-hidden ${className}`}
+    <TiltCard
+      className={className}
+      spotlightColor={spotlightColor}
+      borderBeamColor={borderBeamColor}
+      borderBeamDurationSec={borderBeamDurationSec}
+      maxTiltDeg={maxTiltDeg}
+      disableTilt={!tilt}
     >
-      <div
-        className="pointer-events-none absolute -inset-px transition-opacity duration-300 z-0"
-        style={{
-          opacity,
-          background: `radial-gradient(480px circle at ${position.x}px ${position.y}px, ${spotlightColor}, transparent 75%)`,
-        }}
-        aria-hidden="true"
-      />
-      <div className="relative z-10">{children}</div>
-    </div>
+      {children}
+    </TiltCard>
   );
 }

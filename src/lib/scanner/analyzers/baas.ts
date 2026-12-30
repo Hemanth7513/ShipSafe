@@ -1,25 +1,8 @@
 import { Finding } from '@/lib/types/scan';
 import { maskSecret } from '../utils/redact';
+import { decodeJwtPayload } from '../utils/jwt';
 
-/**
- * Decodes a JWT payload without requiring signature verification keys.
- */
-export function decodeJwtPayload(token: string): Record<string, unknown> | null {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-
-    let b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4 !== 0) {
-      b64 += '=';
-    }
-
-    const jsonStr = Buffer.from(b64, 'base64').toString('utf8');
-    return JSON.parse(jsonStr) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
+export { decodeJwtPayload };
 
 /**
  * Specialized BaaS Disambiguator:

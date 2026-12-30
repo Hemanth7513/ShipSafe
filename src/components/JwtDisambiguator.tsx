@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react';
 import { Cpu, ShieldAlert, ShieldCheck, Check, Copy } from 'lucide-react';
+import { decodeJwtParts } from '@/lib/scanner/utils/jwt';
 
 const SAMPLE_ANON_JWT =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF3ZXJ0eXVpb3BhcyIsInJvbGUiOiJhbm9uIiwiaWF0IjoxNzA0MDY3MjAwLCJleHAiOjIwMTk0MjcyMDB9.4VfG6e2jY3_sample_signature_hash_anon_token';
@@ -9,41 +10,13 @@ const SAMPLE_ANON_JWT =
 const SAMPLE_SERVICE_ROLE_JWT =
   'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InF3ZXJ0eXVpb3BhcyIsInJvbGUiOiJzZXJ2aWNlX3JvbGUiLCJpYXQiOjE3MDQwNjcyMDAsImV4cCI6MjAxOTQyNzIwMH0.8xK19mP_sample_signature_service_role_bypass';
 
-function decodeJwtParts(token: string) {
-  try {
-    const parts = token.trim().split('.');
-    if (parts.length < 2) return null;
-
-    const base64UrlDecode = (str: string) => {
-      let base64 = str.replace(/-/g, '+').replace(/_/g, '/');
-      while (base64.length % 4) {
-        base64 += '=';
-      }
-      return decodeURIComponent(
-        atob(base64)
-          .split('')
-          .map((c) => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
-          .join('')
-      );
-    };
-
-    const header = JSON.parse(base64UrlDecode(parts[0]));
-    const payload = JSON.parse(base64UrlDecode(parts[1]));
-    const signature = parts[2] || '';
-
-    return { header, payload, signature };
-  } catch {
-    return null;
-  }
-}
-
 export default function JwtDisambiguator() {
   const [tokenInput, setTokenInput] = useState(SAMPLE_SERVICE_ROLE_JWT);
   const [copied, setCopied] = useState(false);
 
   const decoded = useMemo(() => decodeJwtParts(tokenInput), [tokenInput]);
 
-  const roleClaim = decoded?.payload?.role;
+  const roleClaim = typeof decoded?.payload?.role === 'string' ? decoded.payload.role : undefined;
   const isServiceRole = roleClaim === 'service_role';
   const isAnon = roleClaim === 'anon';
 
@@ -54,7 +27,7 @@ export default function JwtDisambiguator() {
   };
 
   return (
-    <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-6 shadow-2xl relative overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+    <div className="rounded-3xl border border-white/10 bg-[#0B0D11]/90 backdrop-blur-2xl p-6 md:p-8 space-y-6 relative overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-1">

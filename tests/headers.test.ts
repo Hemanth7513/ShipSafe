@@ -130,6 +130,66 @@ function runHeadersTests() {
     'Flags cookie missing SameSite directive'
   );
 
+  // 6. Extended OWASP ASVS v4.0 Checks
+  const extendedOwaspFindings = analyzeHeadersAndCookies({
+    url: 'https://owasp-edge.com',
+    headers: {
+      'content-security-policy': "default-src 'self'; script-src 'self' 'unsafe-eval' *; frame-ancestors 'none';",
+      'strict-transport-security': 'max-age=15768000', // 6 months (< 1 year OWASP min)
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'no-referrer-when-downgrade',
+      'access-control-allow-origin': 'null',
+      'access-control-allow-credentials': 'true',
+      'set-cookie': [
+        'secure_httponly_auth=abc; Path=/'
+      ]
+    }
+  });
+
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'HDR-WEAK-CSP-UNSAFE-EVAL'),
+    'Flags unsafe-eval in CSP script-src'
+  );
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'HDR-WEAK-CSP-WILDCARD'),
+    'Flags wildcard * in CSP script-src'
+  );
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'HDR-SHORT-HSTS'),
+    'Flags HSTS duration under 1 year (31536000s)'
+  );
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'HDR-UNSAFE-REFERRER-POLICY'),
+    'Flags no-referrer-when-downgrade Referrer-Policy'
+  );
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'CORS-NULL-ORIGIN-WITH-CREDENTIALS' && f.severity === 'high'),
+    'Flags CORS null origin with credentials as HIGH severity'
+  );
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'COOKIE-MISSING-HTTPONLY-SECURE_HTTPONLY_AUTH'),
+    'Does not false-pass HttpOnly when cookie name contains httponly'
+  );
+  assert(
+    extendedOwaspFindings.some(f => f.id === 'COOKIE-MISSING-SECURE-SECURE_HTTPONLY_AUTH'),
+    'Does not false-pass Secure when cookie name contains secure'
+  );
+
+  const sameSiteNoneHttpFindings = analyzeHeadersAndCookies({
+    url: 'http://example.com',
+    headers: {
+      'content-security-policy': "default-src 'self'; script-src 'self'; frame-ancestors 'none';",
+      'x-content-type-options': 'nosniff',
+      'referrer-policy': 'strict-origin-when-cross-origin',
+      'set-cookie': ['prefs=1; SameSite=None; Path=/']
+    }
+  });
+
+  assert(
+    sameSiteNoneHttpFindings.some(f => f.id === 'COOKIE-MISSING-SECURE-PREFS'),
+    'Flags SameSite=None without Secure even on HTTP'
+  );
+
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);
   console.log(`========================================\n`);

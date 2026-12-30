@@ -1,84 +1,126 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { CheckCircle2, Loader2 } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { CheckCircle2, Loader2, X } from 'lucide-react';
+import { ScanProgressEvent, ScanProgressStepId } from '@/lib/types/scan';
+import BorderBeam from './ui/BorderBeam';
 
 interface TerminalStepperProps {
   targetUrl: string;
+  progress?: ScanProgressEvent | null;
+  onCancel?: () => void;
 }
 
-const STEPS = [
-  { id: 'ssrf', text: 'Resolving DNS and enforcing SSRF boundary (RFC 6890 / 1918)...' },
-  { id: 'headers', text: 'Inspecting HTTP response headers and Set-Cookie directives...' },
-  { id: 'scripts', text: 'Parsing HTML structure to locate client-side JavaScript bundles...' },
-  { id: 'secrets', text: 'Analyzing scripts with Shannon Entropy (H >= 3.6) & BaaS disambiguator...' },
-  { id: 'artifacts', text: 'Probing build artifact signatures (/.env, /.git, .js.map)...' },
-  { id: 'scoring', text: 'Computing weighted score, assigning letter grade & generating AI fix prompts...' },
+const STEPS: { id: ScanProgressStepId; label: string }[] = [
+  { id: 'resolving_ssrf', label: 'Resolving DNS and checking SSRF boundary...' },
+  { id: 'fetching_headers', label: 'Inspecting HTTP response headers and cookies...' },
+  { id: 'discovering_scripts', label: 'Discovering client-side JavaScript bundles...' },
+  { id: 'analyzing_secrets', label: 'Running Shannon entropy & BaaS JWT inspection...' },
+  { id: 'verifying_artifacts', label: 'Checking build artifact signatures (/.env, /.git, .js.map)...' },
+  { id: 'calculating_score', label: 'Computing weighted score and remediation prompts...' },
 ];
 
-export default function TerminalStepper({ targetUrl }: TerminalStepperProps) {
-  const [currentStepIndex, setCurrentStepIndex] = useState(0);
+export default function TerminalStepper({ targetUrl, progress, onCancel }: TerminalStepperProps) {
+  const [elapsedMs, setElapsedMs] = useState(0);
 
   useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrentStepIndex((prev) => {
-        if (prev < STEPS.length - 1) return prev + 1;
-        return prev;
-      });
-    }, 240);
+    const start = Date.now();
+    setElapsedMs(0);
+    const timer = setInterval(() => {
+      setElapsedMs(Date.now() - start);
+    }, 100);
+    return () => clearInterval(timer);
+  }, [targetUrl]);
 
-    return () => clearInterval(interval);
-  }, []);
+  const activeIdx = progress
+    ? progress.step === 'completed'
+      ? STEPS.length
+      : Math.max(
+          0,
+          STEPS.findIndex((s) => s.id === progress.step)
+        )
+    : 0;
+
+  const progressPercent = progress?.progressPercent ?? 12;
 
   return (
-    <div className="w-full max-w-3xl mx-auto my-8">
-      <div className="rounded-2xl border border-white/10 bg-[#090A0D]/90 backdrop-blur-2xl shadow-2xl overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+    <div className="w-full max-w-3xl mx-auto my-8" aria-live="polite">
+      <div className="relative rounded-2xl border border-white/10 bg-[#090A0D]/90 backdrop-blur-2xl overflow-hidden shadow-[inset_0_1px_0_0_rgba(255,255,255,0.08)]">
+        <BorderBeam color="rgba(52, 211, 153, 0.75)" durationSec={3.6} />
+
         {/* Terminal Title Bar */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-white/[0.02]">
-          <div className="flex items-center space-x-2">
-            <div className="h-2.5 w-2.5 rounded-full bg-neutral-600"></div>
-            <div className="h-2.5 w-2.5 rounded-full bg-neutral-600"></div>
-            <div className="h-2.5 w-2.5 rounded-full bg-neutral-600"></div>
-            <span className="text-xs font-mono text-neutral-400 ml-2">shipsafe --passive-audit</span>
+        <div className="relative z-10 flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-white/[0.02] gap-3">
+          <div className="flex items-center space-x-2 min-w-0">
+            <div className="h-2.5 w-2.5 rounded-full bg-neutral-600 shrink-0" />
+            <div className="h-2.5 w-2.5 rounded-full bg-neutral-600 shrink-0" />
+            <div className="h-2.5 w-2.5 rounded-full bg-neutral-600 shrink-0" />
+            <span className="text-xs font-mono text-neutral-400 ml-2 truncate">
+              shipsafe --passive-audit
+            </span>
           </div>
-          <div className="flex items-center space-x-1.5 text-[11px] font-mono text-neutral-400">
-            <span className="h-1.5 w-1.5 rounded-full bg-white animate-pulse"></span>
-            <span>Target: {targetUrl}</span>
+
+          <div className="flex items-center space-x-3 shrink-0">
+            <span className="text-[11px] font-mono text-neutral-400">
+              {(elapsedMs / 1000).toFixed(1)}s
+            </span>
+            <span className="hidden sm:inline-flex items-center space-x-1.5 text-[11px] font-mono text-neutral-400 max-w-[220px] truncate">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <span className="truncate">{targetUrl}</span>
+            </span>
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                className="inline-flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer"
+              >
+                <X className="h-3 w-3" />
+                <span>Cancel</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Terminal Logs Body */}
-        <div className="p-6 font-mono text-xs space-y-3 min-h-[250px]">
-          {STEPS.slice(0, currentStepIndex + 1).map((step, idx) => {
-            const isCompleted = idx < currentStepIndex;
-            const isCurrent = idx === currentStepIndex;
+        <div className="relative z-10 p-6 font-mono text-xs space-y-3 min-h-[230px]">
+          {STEPS.map((step, idx) => {
+            if (idx > activeIdx) return null;
+            const isCompleted = idx < activeIdx;
+            const isCurrent = idx === activeIdx;
+            const message = isCurrent && progress?.message ? progress.message : step.label;
 
             return (
-              <div key={step.id} className="flex items-start space-x-3 transition-opacity duration-300">
-                <span className="text-neutral-600 select-none">
-                  0{idx + 1}.
-                </span>
+              <motion.div
+                key={step.id}
+                initial={{ opacity: 0, x: -6 }}
+                animate={{ opacity: 1, x: 0 }}
+                transition={{ duration: 0.22 }}
+                className="flex items-start space-x-3"
+              >
+                <span className="text-neutral-600 select-none">0{idx + 1}.</span>
 
                 {isCompleted ? (
                   <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0 mt-0.5" />
                 ) : isCurrent ? (
-                  <Loader2 className="h-4 w-4 text-white animate-spin shrink-0 mt-0.5" />
+                  <Loader2 className="h-4 w-4 text-emerald-400 animate-spin shrink-0 mt-0.5" />
                 ) : null}
 
                 <span className={isCompleted ? 'text-neutral-400' : 'text-white font-medium'}>
-                  {step.text}
+                  {message}
                 </span>
-              </div>
+              </motion.div>
             );
           })}
         </div>
 
-        {/* Monolith Minimal Progress Bar */}
-        <div className="h-[2px] w-full bg-neutral-900 overflow-hidden">
-          <div
-            className="h-full bg-white transition-all duration-300"
-            style={{ width: `${Math.round(((currentStepIndex + 1) / STEPS.length) * 100)}%` }}
-          ></div>
+        {/* Progress Bar */}
+        <div className="relative z-10 h-[2px] w-full bg-neutral-900 overflow-hidden">
+          <motion.div
+            className="h-full bg-emerald-400"
+            initial={{ width: '8%' }}
+            animate={{ width: `${Math.max(8, Math.min(100, progressPercent))}%` }}
+            transition={{ duration: 0.3, ease: 'easeOut' }}
+          />
         </div>
       </div>
     </div>

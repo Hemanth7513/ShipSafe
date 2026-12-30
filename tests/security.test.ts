@@ -1,7 +1,8 @@
 import { validateScanRequest } from '../src/lib/security/validate';
 import { checkRateLimit, getClientIp, pruneExpiredEntries, resetRateLimits } from '../src/lib/security/rate-limit';
+import { detectFramework, runPassiveAudit } from '../src/lib/scanner/orchestrator';
 
-function runSecurityTests() {
+async function runSecurityTests() {
   console.log('🧪 Starting Security & Rate-Limiter Defensive Test Suite...\n');
 
   let passed = 0;
@@ -78,6 +79,22 @@ function runSecurityTests() {
 
   const defaultReq = createMockRequest({});
   assert(getClientIp(defaultReq) === '127.0.0.1', 'Falls back to 127.0.0.1 when no IP headers present');
+
+  // 5. Framework Detection & AbortSignal Cancellation Tests
+  assert(
+    detectFramework('<html></html>', [], { 'x-powered-by': 'Express' }) === 'Express',
+    'Detects Express from x-powered-by header'
+  );
+
+  const abortController = new AbortController();
+  abortController.abort();
+  let abortedCleanly = false;
+  try {
+    await runPassiveAudit('https://example.com', { signal: abortController.signal });
+  } catch (err: unknown) {
+    abortedCleanly = err instanceof Error && err.name === 'AbortError';
+  }
+  assert(abortedCleanly, 'Aborts runPassiveAudit cleanly when AbortSignal is triggered');
 
   console.log(`\n========================================`);
   console.log(`Total: ${passed + failed} | Passed: ${passed} | Failed: ${failed}`);

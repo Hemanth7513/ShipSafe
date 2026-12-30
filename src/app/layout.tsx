@@ -18,7 +18,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   metadataBase: new URL('https://shipsafe.dev'),
   title: "ShipSafe — Passive Security Hygiene Auditor for AI-Built Web Apps",
-  description: "Instant 10-second passive security audit for web apps built with Cursor, v0, Bolt, and modern AI tools. Generates letter grades and copy-paste AI fix prompts.",
+  description: "Passive 10-second security audit for web apps built with Cursor, v0, Bolt, and modern AI tools. Outputs letter grades and copy-paste AI fix prompts.",
 };
 
 export default function RootLayout({
@@ -31,8 +31,6 @@ export default function RootLayout({
       <body
         className={`${inter.variable} ${jetbrainsMono.variable} font-sans antialiased selection:bg-white selection:text-black`}
       >
-        {/* Global Cinema-Grade Film Grain Texture Overlay */}
-        <div className="grain-overlay" aria-hidden="true" />
         <MotionProvider>{children}</MotionProvider>
       </body>
     </html>
