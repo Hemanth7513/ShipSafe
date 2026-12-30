@@ -761,7 +761,7 @@ export default function Home() {
                       <motion.div layout className="space-y-4">
                         {sortedFindings.map((finding, idx) => (
                           <FindingCard
-                            key={finding.id + (finding.maskedEvidence || idx)}
+                            key={`${finding.id}-${finding.assetUrl || ''}-${idx}`}
                             finding={finding}
                             index={idx}
                             frameworkDetected={effectiveFramework}
@@ -884,7 +884,7 @@ export default function Home() {
                           <Terminal className="h-3 w-3 text-neutral-400" />
                           <span>Simulated Target</span>
                           <span className="text-[9px] px-1 py-0.5 rounded bg-white/[0.06] text-neutral-300 border border-white/10">
-                            Grade D
+                            Grade F
                           </span>
                         </motion.button>
 

@@ -92,8 +92,8 @@ export default async function Image() {
             marginBottom: '48px',
           }}
         >
-          Zero-exploit passive security auditor for AI-generated and rapid-prototyped web applications.
-          Catches leaked credentials, exposed source maps, and missing defense-in-depth headers.
+          Read-only passive security auditor for modern web applications.
+          Detects leaked client credentials, exposed source maps, and missing HTTP security headers.
         </div>
 
         {/* Feature Pills Footer */}

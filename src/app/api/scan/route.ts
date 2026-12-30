@@ -44,7 +44,7 @@ Please help me:
       maskedEvidence: '{"version":3,"sources":["src/app/page.tsx","src/lib/supabase.ts"]}',
       assetUrl: 'https://demo-vibe-target.internal/static/chunks/app-bundle.js.map',
       fixPrompt: `My production source maps (.js.map) are publicly downloadable.
-In my Next.js next.config.js, show me how to ensure productionBrowserSourceMaps: false is set and verify that build output excludes .map files from static hosting.`
+In my Next.js next.config.mjs, show me how to ensure productionBrowserSourceMaps: false is set and verify that build output excludes .map files from static hosting.`
     },
     {
       id: 'HDR-MISSING-CSP',
@@ -64,7 +64,7 @@ Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsa
       severity: 'medium',
       deduction: 12,
       title: 'Missing Strict-Transport-Security (HSTS)',
-      owaspMapping: 'OWASP A02:2021 - Cryptographic Failures',
+      owaspMapping: 'OWASP A02:2021 - Cryptographic Failures (ASVS V14.4.5)',
       impact: 'Without HSTS, visitors can be downgraded to cleartext HTTP via SSL-stripping and man-in-the-middle attacks.',
       remediationSummary: 'Configure Strict-Transport-Security: max-age=63072000; includeSubDomains; preload.',
       fixPrompt: `Configure Strict-Transport-Security in my Next.js headers with a 2-year max-age, includeSubDomains, and preload flags.`
@@ -75,7 +75,7 @@ Use default-src 'self', nonce-based script-src (without 'unsafe-inline' or 'unsa
       severity: 'low',
       deduction: 5,
       title: 'Missing X-Content-Type-Options: nosniff',
-      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration',
+      owaspMapping: 'OWASP A05:2021 - Security Misconfiguration (ASVS V14.4.4)',
       impact: 'Without nosniff, browsers may attempt to guess (MIME-sniff) non-executable files as JavaScript, leading to drive-by code execution.',
       remediationSummary: 'Add the X-Content-Type-Options: nosniff header.',
       fixPrompt: `Configure X-Content-Type-Options: nosniff on all routes in my Next.js configuration.`

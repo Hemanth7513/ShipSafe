@@ -4,25 +4,16 @@ import Footer from '@/components/Footer';
 import SsrfPlayground from '@/components/SsrfPlayground';
 import ScoringSimulator from '@/components/ScoringSimulator';
 import SpotlightCard from '@/components/SpotlightCard';
-import Link from 'next/link';
-import {
-  ArrowLeft,
-  Cpu,
-  ShieldAlert,
-  Eye,
-  Lock,
-  Binary,
-  ArrowRight,
-} from 'lucide-react';
+import { Cpu, ShieldAlert, Eye, Lock, Binary } from 'lucide-react';
 
 const ARCH_PILLARS = [
   {
     icon: ShieldAlert,
     tag: 'Network Boundary',
     title: 'SSRF Guard & Anti-DNS Rebinding',
-    specs: ['RFC 6890 & RFC 1918 Blocklist', 'Pre-flight DNS Lookup', 'Per-Redirect Hop Checks'],
+    specs: ['RFC 6890 & RFC 1918 Blocklist', 'Socket-Pinned Public IPs', 'Per-Redirect Hop Checks'],
     description:
-      'Every target hostname is resolved before any request is sent and checked against CIDR blocklists covering loopback (127.0.0.0/8), private subnets (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), and link-local metadata endpoints (169.254.169.254). Redirects are followed manually with the same IP check on every hop.',
+      'Every target hostname is resolved before any request is sent and checked against CIDR blocklists covering loopback (127.0.0.0/8), private subnets (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), link-local metadata endpoints (169.254.169.254), and restricted IPv6 ranges. Sockets pin directly to the validated IP on every hop.',
   },
   {
     icon: Cpu,
@@ -54,7 +45,7 @@ const ARCH_PILLARS = [
     title: 'Header & Cookie Hygiene Checks',
     specs: ['CSP & HSTS Audits', 'Framing & MIME Directives', 'Set-Cookie Flags'],
     description:
-      'Response headers are audited for Content-Security-Policy (including unsafe-inline scripts), HSTS max-age, X-Frame-Options/frame-ancestors, X-Content-Type-Options, Referrer-Policy, wildcard CORS with credentials, and HttpOnly/Secure/SameSite cookie flags.',
+      'Response headers are audited for Content-Security-Policy (including unsafe-inline, unsafe-eval, wildcard, and data: script sources), HSTS max-age and includeSubDomains, X-Frame-Options/frame-ancestors, X-Content-Type-Options, Referrer-Policy, CORS, and HttpOnly/Secure/SameSite cookie flags.',
   },
 ];
 
@@ -64,22 +55,8 @@ export default function ArchitecturePage() {
       <Header />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-12">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center space-x-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Return to Auditor</span>
-          </Link>
-
-          <span className="text-xs font-mono text-neutral-500">
-            System Architecture
-          </span>
-        </div>
-
         <div className="text-center space-y-3 max-w-2xl mx-auto">
-          <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white/[0.04] border border-white/10 text-xs font-mono text-neutral-300">
+          <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full liquid-glass-pill text-xs font-mono text-neutral-300">
             <Cpu className="h-3.5 w-3.5 text-white" />
             <span>Scanner Pipeline</span>
           </div>
@@ -104,7 +81,7 @@ export default function ArchitecturePage() {
               >
                 <div className="space-y-4">
                   <div className="flex items-start space-x-3">
-                    <div className="h-10 w-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-white shrink-0">
+                    <div className="h-10 w-10 rounded-xl liquid-glass-well flex items-center justify-center text-white shrink-0">
                       <Icon className="h-5 w-5" />
                     </div>
                     <div>
@@ -126,7 +103,7 @@ export default function ArchitecturePage() {
                   {pillar.specs.map((spec) => (
                     <span
                       key={spec}
-                      className="text-[10px] font-mono px-2 py-0.5 rounded bg-white/[0.04] border border-white/[0.08] text-neutral-300"
+                      className="text-[10px] font-mono px-2 py-0.5 rounded liquid-glass-well text-neutral-300"
                     >
                       {spec}
                     </span>
@@ -138,24 +115,6 @@ export default function ArchitecturePage() {
         </div>
 
         <ScoringSimulator />
-
-        <SpotlightCard className="rounded-3xl liquid-glass hover:border-white/25 p-8 text-center space-y-4 max-w-2xl mx-auto transition-colors">
-          <h3 className="text-lg font-bold text-white tracking-tight">
-            Run a Live Audit
-          </h3>
-          <p className="text-xs text-neutral-400 leading-relaxed">
-            Test any public web application URL against this pipeline.
-          </p>
-          <div className="pt-2">
-            <Link
-              href="/"
-              className="inline-flex items-center space-x-2 px-5 py-2.5 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs font-semibold transition-colors active:scale-[0.98]"
-            >
-              <span>Launch Auditor</span>
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-        </SpotlightCard>
       </main>
 
       <Footer subtitle="System Architecture" />

@@ -149,7 +149,7 @@ Show me how to disable Swagger documentation in production builds or restrict it
         maskedEvidence: `{"version":3,"sources":["..."]}`,
         assetUrl: checkedPath,
         fixPrompt: `My production source maps (.js.map) are publicly downloadable at ${checkedPath}.
-How do I disable client source maps in my Next.js (next.config.js) production build (set productionBrowserSourceMaps: false)?`
+How do I disable client source maps in my Next.js (next.config.mjs) production build (set productionBrowserSourceMaps: false)?`
       };
     }
   }

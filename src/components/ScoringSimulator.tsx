@@ -158,7 +158,7 @@ export default function ScoringSimulator() {
       </div>
 
       {/* Live Score Output Banner */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5 rounded-2xl bg-[#050608] border border-white/[0.08] items-center">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-5 rounded-2xl liquid-glass-well items-center">
         <div className="flex items-center space-x-4 sm:border-r sm:border-white/[0.06] pr-4">
           <div className="text-4xl md:text-5xl font-black font-mono text-white tracking-tight">
             {overallScore}
@@ -215,10 +215,10 @@ export default function ScoringSimulator() {
               type="button"
               key={item.id}
               onClick={() => toggleItem(item.id)}
-              className={`w-full text-left cursor-pointer rounded-xl border p-3 transition-colors flex items-center justify-between select-none ${
+                className={`w-full text-left cursor-pointer rounded-xl border p-3 transition-colors flex items-center justify-between select-none ${
                 item.selected
-                  ? 'bg-white/[0.04] border-white/20 text-white'
-                  : 'bg-[#050608]/60 border-white/[0.05] text-neutral-400 hover:border-white/10 hover:text-neutral-300'
+                  ? 'bg-white/[0.06] border-white/25 text-white'
+                  : 'liquid-glass-well text-neutral-400 hover:border-white/15 hover:text-neutral-300'
               }`}
             >
               <div className="flex items-center space-x-3 min-w-0 pr-2">

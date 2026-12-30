@@ -8,14 +8,11 @@ import Footer from '@/components/Footer';
 import SpotlightCard from '@/components/SpotlightCard';
 import MorphIcon from '@/components/ui/MorphIcon';
 import { copyToClipboard } from '@/lib/utils/clipboard';
-import Link from 'next/link';
 import {
-  ArrowLeft,
   ListChecks,
   CheckCircle2,
   RotateCcw,
   ShieldCheck,
-  Shield,
   AlertCircle,
   Copy,
   Check,
@@ -213,18 +210,6 @@ export default function ProtocolPage() {
       <Header />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 md:py-14 z-10 space-y-10">
-        <div className="flex items-center justify-between">
-          <Link
-            href="/"
-            className="inline-flex items-center space-x-1.5 text-xs font-mono text-neutral-400 hover:text-white transition-colors"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            <span>Return to Auditor</span>
-          </Link>
-
-          <span className="text-xs font-mono text-neutral-500">Pre-Launch Checklist</span>
-        </div>
-
         <div className="text-center space-y-3 max-w-2xl mx-auto">
           <div className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full liquid-glass-pill text-xs font-mono text-neutral-300">
             <ListChecks className="h-3.5 w-3.5 text-white" />
@@ -397,18 +382,9 @@ export default function ProtocolPage() {
           })}
         </motion.div>
 
-        <div className="flex items-center justify-between p-4 rounded-xl liquid-glass-well text-xs text-neutral-400">
-          <div className="flex items-center space-x-2">
-            <AlertCircle className="h-4 w-4 text-neutral-400" />
-            <span>Progress saved in local browser storage</span>
-          </div>
-          <Link
-            href="/"
-            className="inline-flex items-center space-x-1.5 text-xs text-white hover:underline font-mono"
-          >
-            <Shield className="h-3.5 w-3.5" />
-            <span>Run Auditor</span>
-          </Link>
+        <div className="flex items-center space-x-2 p-4 rounded-xl liquid-glass-well text-xs text-neutral-400">
+          <AlertCircle className="h-4 w-4 text-neutral-400 shrink-0" />
+          <span>Progress saved in local browser storage</span>
         </div>
       </main>
 

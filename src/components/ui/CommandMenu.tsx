@@ -114,7 +114,7 @@ export default function CommandMenu() {
                       <Play className="h-3.5 w-3.5 text-orange-400" />
                       <span>Run Simulated Target Audit</span>
                     </span>
-                    <span className="text-[10px] text-neutral-400">Grade D Demo</span>
+                    <span className="text-[10px] text-neutral-400">Grade F Demo</span>
                   </Command.Item>
 
                   <Command.Item
